@@ -23,7 +23,7 @@ const BASE_URL = (() => {
  * @returns {Promise}
  */
 export const request = (options = {}) => {
-  const { url, method = 'GET', data, header = {}, showLoading = true } = options
+  const { url, method = 'GET', data, header = {}, showLoading = true, showError = true } = options
 
   // 加载提示
   if (showLoading) {
@@ -57,11 +57,13 @@ export const request = (options = {}) => {
           uni.reLaunch({ url: '/pages/login/login' })
           reject(new Error('登录已过期，请重新登录'))
         } else {
-          uni.showToast({
-            title: res.data?.message || '请求失败',
-            icon: 'none',
-            duration: 2000
-          })
+          if (showError) {
+            uni.showToast({
+              title: res.data?.message || '请求失败',
+              icon: 'none',
+              duration: 2000
+            })
+          }
           reject(res)
         }
       },

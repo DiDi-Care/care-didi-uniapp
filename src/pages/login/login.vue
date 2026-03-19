@@ -71,9 +71,9 @@ const handleLogin = async () => {
   isLoading.value = true
 
   try {
-    const res = await post('/api/care/auth/login', { username, password })
+    const res = await post('/api/care/auth/login', { username, password }, { showLoading: false, showError: false })
 
-    if (res.token && res.user) {
+    if (res && res.token && res.user) {
       // 持久化登录状态
       uni.setStorageSync('token', res.token)
       uni.setStorageSync('userInfo', JSON.stringify(res.user))
@@ -82,9 +82,12 @@ const handleLogin = async () => {
       const role = res.user.role?.toUpperCase()
       navigateByRole(role)
     } else {
-      uni.showToast({ title: res.message || '登录失败', icon: 'none' })
+      uni.showToast({ title: (res && res.message) || '登录失败，请检查账号密码', icon: 'none', duration: 2000 })
     }
   } catch (err) {
+    // err 可能是 response 对象（非200）或 Error 对象（网络异常）
+    const msg = err?.data?.message || err?.message || '登录失败，请稍后重试'
+    uni.showToast({ title: msg, icon: 'none', duration: 2000 })
     console.error('登录异常:', err)
   } finally {
     isLoading.value = false
@@ -94,14 +97,17 @@ const handleLogin = async () => {
 /**
  * 多角色动态路由分发
  * 根据后端返回的 role 字段自动跳转到对应的多端工作台
+ * 角色值（后端 users.role 字段）：user / nurse / inspector / manager
  */
 const navigateByRole = (role) => {
   const roleRouteMap = {
-    'PATIENT': '/pages/patient/index',
-    'NURSE': '/pages/nurse/index',
-    'MANAGER': '/pages/manager/index',
-    'QC': '/pages/qc/index',
-    'ADMIN': '/pages/index/index'
+    'USER': '/pages/patient/index',       // 家属/用户端
+    'PATIENT': '/pages/patient/index',    // 兼容旧值
+    'NURSE': '/pages/nurse/index',        // 护工端
+    'INSPECTOR': '/pages/qc/index',       // 质检员端
+    'QC': '/pages/qc/index',             // 兼容旧值
+    'MANAGER': '/pages/manager/index',    // 项目经理端
+    'ADMIN': '/pages/index/index'         // 管理员
   }
 
   const targetPage = roleRouteMap[role] || '/pages/index/index'
