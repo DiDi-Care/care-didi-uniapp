@@ -425,6 +425,8 @@ const showComingSoon = (label) => {
   max-height: 70vh;
   display: flex;
   flex-direction: column;
+  /* 底部留出 tabBar 高度，避免列表内容被遮挡 */
+  padding-bottom: calc(100rpx + env(safe-area-inset-bottom));
 }
 
 .picker-header {
