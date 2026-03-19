@@ -100,9 +100,13 @@ const handleLogin = async () => {
  * 角色值（后端 users.role 字段）：user / nurse / inspector / manager
  */
 const navigateByRole = (role) => {
+  // 用户端（USER/PATIENT）使用 switchTab 跳转到 tabBar 首页
+  const tabBarRoles = ['USER', 'PATIENT']
+  const isTabBarRole = tabBarRoles.includes(role)
+
   const roleRouteMap = {
-    'USER': '/pages/patient/index',       // 家属/用户端
-    'PATIENT': '/pages/patient/index',    // 兼容旧值
+    'USER': '/pages/patient/index',       // 家属/用户端（tabBar）
+    'PATIENT': '/pages/patient/index',    // 兼容旧值（tabBar）
     'NURSE': '/pages/nurse/index',        // 护工端
     'INSPECTOR': '/pages/qc/index',       // 质检员端
     'QC': '/pages/qc/index',             // 兼容旧值
@@ -112,7 +116,8 @@ const navigateByRole = (role) => {
 
   const targetPage = roleRouteMap[role] || '/pages/index/index'
 
-  uni.reLaunch({
+  const navigate = isTabBarRole ? uni.switchTab : uni.reLaunch
+  navigate({
     url: targetPage,
     success: () => {
       uni.showToast({ title: '登录成功', icon: 'success' })

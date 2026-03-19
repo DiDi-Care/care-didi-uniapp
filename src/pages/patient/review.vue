@@ -1,0 +1,274 @@
+<template>
+  <view class="container">
+    <!-- 护工信息 -->
+    <view class="nurse-card" v-if="order">
+      <view class="nurse-avatar">
+        <text class="nurse-avatar-text">{{ order.nurseName ? order.nurseName[0] : '护' }}</text>
+      </view>
+      <view class="nurse-info">
+        <text class="nurse-name">{{ order.nurseName || '护工' }}</text>
+        <text class="service-name">{{ order.serviceName }}</text>
+      </view>
+    </view>
+
+    <!-- 评分 -->
+    <view class="rating-section">
+      <text class="section-title">服务评分</text>
+      <view class="stars">
+        <text
+          v-for="i in 5"
+          :key="i"
+          class="star"
+          :class="{ active: i <= rating }"
+          @click="rating = i"
+        >★</text>
+      </view>
+      <text class="rating-label">{{ ratingLabels[rating - 1] }}</text>
+    </view>
+
+    <!-- 评价内容 -->
+    <view class="comment-section">
+      <text class="section-title">评价内容</text>
+      <textarea
+        v-model="comment"
+        class="comment-input"
+        placeholder="请分享您对本次服务的感受..."
+        maxlength="200"
+      />
+      <text class="word-count">{{ comment.length }}/200</text>
+    </view>
+
+    <!-- 快捷标签 -->
+    <view class="tags-section">
+      <text class="section-title">快捷评价</text>
+      <view class="quick-tags">
+        <view
+          v-for="tag in quickTags"
+          :key="tag"
+          class="quick-tag"
+          :class="{ active: selectedTags.includes(tag) }"
+          @click="toggleTag(tag)"
+        >{{ tag }}</view>
+      </view>
+    </view>
+
+    <!-- 提交按钮 -->
+    <view class="bottom-bar">
+      <view class="btn-submit" @click="submitReview" :class="{ loading: submitting }">
+        {{ submitting ? '提交中...' : '提交评价' }}
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { get, post } from '../../utils/request.js'
+
+const order = ref(null)
+const rating = ref(5)
+const comment = ref('')
+const selectedTags = ref([])
+const submitting = ref(false)
+let orderId = null
+
+const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
+const quickTags = ['服务专业', '态度好', '耐心细致', '技术娴熟', '准时到达', '沟通顺畅']
+
+onLoad((options) => {
+  orderId = options.orderId
+  if (orderId) loadOrder()
+})
+
+const loadOrder = async () => {
+  try {
+    const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: false })
+    order.value = res?.data || res
+  } catch (e) {
+    console.error('加载订单失败:', e)
+  }
+}
+
+const toggleTag = (tag) => {
+  const idx = selectedTags.value.indexOf(tag)
+  if (idx >= 0) {
+    selectedTags.value.splice(idx, 1)
+  } else {
+    selectedTags.value.push(tag)
+  }
+}
+
+const submitReview = async () => {
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    await post('/api/care/reviews', {
+      orderId,
+      rating: rating.value,
+      comment: comment.value,
+      tags: selectedTags.value
+    })
+    uni.showToast({ title: '评价成功', icon: 'success' })
+    setTimeout(() => uni.navigateBack(), 1500)
+  } catch (e) {
+    uni.showToast({ title: '提交失败，请重试', icon: 'none' })
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<style scoped>
+.container {
+  min-height: 100vh;
+  background: #f5f7fa;
+  padding-bottom: 160rpx;
+}
+
+.nurse-card {
+  background: linear-gradient(135deg, #FF6B35, #e85d2a);
+  padding: 40rpx 32rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.nurse-avatar {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nurse-avatar-text {
+  font-size: 44rpx;
+  color: #fff;
+  font-weight: bold;
+}
+
+.nurse-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.nurse-name {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #fff;
+}
+
+.service-name {
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.rating-section,
+.comment-section,
+.tags-section {
+  background: #fff;
+  margin: 16rpx 24rpx;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+}
+
+.section-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 20rpx;
+}
+
+.stars {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.star {
+  font-size: 60rpx;
+  color: #e0e0e0;
+}
+
+.star.active {
+  color: #faad14;
+}
+
+.rating-label {
+  font-size: 28rpx;
+  color: #FF6B35;
+  font-weight: bold;
+}
+
+.comment-input {
+  width: 100%;
+  min-height: 180rpx;
+  background: #f8f9ff;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  font-size: 28rpx;
+  color: #333;
+  box-sizing: border-box;
+  border: 2rpx solid #e8eaf6;
+}
+
+.word-count {
+  display: block;
+  text-align: right;
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 8rpx;
+}
+
+.quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.quick-tag {
+  padding: 12rpx 24rpx;
+  background: #f5f5f5;
+  border-radius: 40rpx;
+  font-size: 26rpx;
+  color: #666;
+  border: 2rpx solid transparent;
+}
+
+.quick-tag.active {
+  background: #f0f2ff;
+  color: #FF6B35;
+  border-color: #FF6B35;
+}
+
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20rpx 32rpx;
+  background: #fff;
+  box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.08);
+}
+
+.btn-submit {
+  background: linear-gradient(135deg, #FF6B35, #e85d2a);
+  color: #fff;
+  text-align: center;
+  padding: 28rpx;
+  border-radius: 50rpx;
+  font-size: 32rpx;
+  font-weight: bold;
+}
+
+.btn-submit.loading {
+  opacity: 0.7;
+}
+</style>
