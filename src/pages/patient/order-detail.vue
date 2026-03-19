@@ -23,11 +23,11 @@
       </view>
       <view class="info-item">
         <text class="info-label">开始时间</text>
-        <text class="info-value">{{ order.startDate }}</text>
+        <text class="info-value">{{ formatDate(order.startDate) }}</text>
       </view>
       <view class="info-item" v-if="order.endDate">
         <text class="info-label">结束时间</text>
-        <text class="info-value">{{ order.endDate }}</text>
+        <text class="info-value">{{ formatDate(order.endDate) }}</text>
       </view>
     </view>
 
@@ -57,6 +57,7 @@
 
     <!-- 底部操作 -->
     <view class="bottom-bar">
+      <view class="btn-home" @click="goHome">返回首页</view>
       <view v-if="order.status === 'PENDING_PAY'" class="btn-primary" @click="payOrder">去支付</view>
       <view v-if="order.status === 'COMPLETED'" class="btn-primary" @click="reviewOrder">评价服务</view>
       <view v-if="order.status === 'PENDING_PAY' || order.status === 'PENDING_ASSIGN'" class="btn-cancel" @click="cancelOrder">取消订单</view>
@@ -71,7 +72,7 @@
 <script setup>
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { get, post } from '../../utils/request.js'
+import { get, patch } from '../../utils/request.js'
 
 const order = ref(null)
 const loadError = ref('')
@@ -86,7 +87,8 @@ onLoad((options) => {
 const loadOrder = async () => {
   try {
     const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: true })
-    order.value = res?.data || res
+    order.value = res?.id ? res : (res?.data || null)
+    if (!order.value) loadError.value = '订单数据异常'
   } catch (e) {
     loadError.value = '加载失败，请返回重试'
   }
@@ -107,15 +109,19 @@ const cancelOrder = () => {
     success: async (res) => {
       if (res.confirm) {
         try {
-          await post(`/api/care/orders/${orderId}/cancel`, {})
+          await patch(`/api/care/orders/${orderId}/status`, { status: 'CANCELLED', reason: '用户主动取消' })
           uni.showToast({ title: '订单已取消', icon: 'success' })
-          setTimeout(() => uni.navigateBack(), 1500)
+          setTimeout(() => loadOrder(), 1500)
         } catch (e) {
           uni.showToast({ title: '取消失败', icon: 'none' })
         }
       }
     }
   })
+}
+
+const goHome = () => {
+  uni.switchTab({ url: '/pages/patient/index' })
 }
 
 const showComingSoon = (label) => {
@@ -132,6 +138,14 @@ const getStatusText = (status) => {
     CANCELLED: '已取消'
   }
   return map[status] || status
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '—'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return dateStr
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 const getStatusIcon = (status) => {
@@ -276,10 +290,23 @@ const getStatusIcon = (status) => {
   left: 0;
   right: 0;
   padding: 20rpx 32rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   background: #fff;
   box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.08);
   display: flex;
-  gap: 20rpx;
+  gap: 16rpx;
+  align-items: center;
+}
+
+.btn-home {
+  flex: 1;
+  padding: 26rpx;
+  background: #f5f5f5;
+  color: #333;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  text-align: center;
 }
 
 .btn-primary {
@@ -288,20 +315,16 @@ const getStatusIcon = (status) => {
   color: #fff;
   text-align: center;
   padding: 26rpx;
-  border-radius: 50rpx;
+  border-radius: 12rpx;
   font-size: 30rpx;
   font-weight: bold;
 }
 
 .btn-cancel {
-  flex: 1;
-  background: #fff;
-  color: #999;
-  text-align: center;
-  padding: 26rpx;
-  border-radius: 50rpx;
-  font-size: 30rpx;
-  border: 2rpx solid #e0e0e0;
+  font-size: 24rpx;
+  color: #bbb;
+  white-space: nowrap;
+  padding: 10rpx 0;
 }
 
 .loading-page {

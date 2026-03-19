@@ -36,13 +36,15 @@
       <!-- 床位号 -->
       <view class="card-row">
         <text class="row-label">床位号</text>
-        <input
-          v-model="bedNo"
-          class="bed-input"
-          placeholder="请输入床位号"
-          placeholder-class="input-placeholder"
-          type="text"
-        />
+        <view class="bed-input-wrap">
+          <input
+            :value="bedNo"
+            @input="bedNo = $event.detail.value"
+            placeholder="请输入床位号"
+            placeholder-class="input-placeholder"
+            type="text"
+          />
+        </view>
       </view>
 
       <!-- 立即下单按钮 -->
@@ -196,9 +198,9 @@ const handleOrder = () => {
     uni.showToast({ title: '请输入床位号', icon: 'none' })
     return
   }
-  // 跳转到护工列表/套餐选择
+  // 跳转到服务项目选择列表
   uni.navigateTo({
-    url: `/pages/patient/nurse-list?hospitalId=${selectedHospital.value.id}&dept=${encodeURIComponent(selectedDept.value)}&bedNo=${encodeURIComponent(bedNo.value)}`
+    url: `/pages/patient/service-list?hospitalId=${selectedHospital.value.id}&hospitalName=${encodeURIComponent(selectedHospital.value.name)}&dept=${encodeURIComponent(selectedDept.value)}&bedNo=${encodeURIComponent(bedNo.value)}`
   })
 }
 
@@ -313,8 +315,13 @@ const showComingSoon = (label) => {
   margin-left: 4rpx;
 }
 
-.bed-input {
+.bed-input-wrap {
   flex: 1;
+  text-align: right;
+}
+
+.bed-input-wrap input {
+  width: 100%;
   text-align: right;
   font-size: 28rpx;
   color: #333;

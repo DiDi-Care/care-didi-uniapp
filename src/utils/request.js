@@ -84,4 +84,5 @@ export const request = (options = {}) => {
 export const get = (url, data, options = {}) => request({ url, method: 'GET', data, ...options })
 export const post = (url, data, options = {}) => request({ url, method: 'POST', data, ...options })
 export const put = (url, data, options = {}) => request({ url, method: 'PUT', data, ...options })
+export const patch = (url, data, options = {}) => request({ url, method: 'PATCH', data, ...options })
 export const del = (url, data, options = {}) => request({ url, method: 'DELETE', data, ...options })

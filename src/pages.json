@@ -10,9 +10,7 @@
     {
       "path": "pages/patient/index",
       "style": {
-        "navigationBarTitleText": "医院陪护",
-        "navigationBarBackgroundColor": "#667eea",
-        "navigationBarTextStyle": "white"
+        "navigationBarTitleText": "医院陪护"
       }
     },
     {
@@ -28,15 +26,35 @@
       }
     },
     {
-      "path": "pages/patient/nurse-list",
+      "path": "pages/patient/service-list",
       "style": {
-        "navigationBarTitleText": "护工列表"
+        "navigationBarTitleText": "选择服务套餐",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
       }
     },
     {
-      "path": "pages/patient/nurse-detail",
+      "path": "pages/patient/order-confirm",
       "style": {
-        "navigationBarTitleText": "护工详情"
+        "navigationBarTitleText": "订单确认",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/friends",
+      "style": {
+        "navigationBarTitleText": "我的被照护人",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/friends-edit",
+      "style": {
+        "navigationBarTitleText": "添加被照护人",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
       }
     },
     {
@@ -48,7 +66,9 @@
     {
       "path": "pages/patient/payment",
       "style": {
-        "navigationBarTitleText": "确认支付"
+        "navigationBarTitleText": "确认支付",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
       }
     },
     {
@@ -117,6 +137,10 @@
   "condition": {
     "current": 0,
     "list": [
+      {
+        "name": "患者首页",
+        "path": "pages/patient/index"
+      },
       {
         "name": "登录页",
         "path": "pages/login/login"

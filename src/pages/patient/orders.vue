@@ -1,19 +1,20 @@
 <template>
-  <view class="page">
-    <!-- 顶部搜索栏 -->
+  <view class="container">
+    <!-- 顶部搜索框 -->
     <view class="search-bar">
       <view class="search-wrap">
-        <text class="search-icon-text">🔍</text>
+        <text class="search-icon">🔍</text>
         <input
           v-model="searchKeyword"
           class="search-input"
-          placeholder="搜索服务 / 医院 / 患者"
+          placeholder="搜索服务 / 医院 / 科室 / 被照护人"
           placeholder-class="search-placeholder"
         />
+        <text v-if="searchKeyword" class="search-clear" @click="searchKeyword = ''">✕</text>
       </view>
     </view>
 
-    <!-- Tab 栏 -->
+    <!-- Tab 状态选择 -->
     <view class="tabs">
       <view
         v-for="tab in tabs"
@@ -28,8 +29,8 @@
 
     <!-- 订单列表 -->
     <scroll-view scroll-y class="order-list">
-      <view v-if="loading" class="loading-state">
-        <text class="loading-text">加载中...</text>
+      <view v-if="loading" class="empty-state">
+        <text class="empty-text">加载中...</text>
       </view>
       <view v-else-if="filteredOrders.length === 0" class="empty-state">
         <text class="empty-icon">📋</text>
@@ -43,41 +44,39 @@
           :key="order.id"
           class="order-card"
         >
-          <!-- 卡片头部：套餐名 + 状态 + 日期 -->
-          <view class="card-header">
-            <view class="header-left">
-              <text class="package-name">{{ order.serviceName || order.packageName }}</text>
-              <view class="status-badge" :class="order.status" v-if="order.status === 'PENDING_PAY'">待支付</view>
-              <view class="status-badge in-service" v-else-if="order.status === 'IN_SERVICE'">服务中</view>
-              <view class="status-badge completed" v-else-if="order.status === 'COMPLETED'">已完成</view>
-              <view class="status-badge cancelled" v-else-if="order.status === 'CANCELLED'">已取消</view>
-            </view>
-            <text class="order-date">{{ formatDate(order.startDate || order.createdAt) }}</text>
-          </view>
-
-          <!-- 卡片内容 -->
-          <view class="card-body">
-            <view class="info-row">
-              <text class="info-label">被照护人：</text>
-              <text class="info-value right">{{ order.patientName || order.userName || '—' }}</text>
-            </view>
-            <view class="info-row">
-              <text class="info-label">地点：</text>
-              <text class="info-value right">{{ order.hospitalName }}{{ order.dept ? ' ' + order.dept : '' }}</text>
-            </view>
-            <view class="info-row">
-              <text class="info-label">总价：</text>
-              <text class="info-price">¥{{ order.totalPrice }}</text>
+          <!-- 第一行：服务名 + 状态标签（紧贴右边） -->
+          <view class="card-top">
+            <view class="card-top-left">
+              <text class="service-name">{{ order.serviceName || order.packageName || '—' }}</text>
+              <view class="order-status" :class="order.status">{{ getStatusText(order.status) }}</view>
             </view>
           </view>
 
-          <!-- 卡片底部操作 -->
-          <view class="card-footer">
-            <text class="more-btn">···</text>
+          <!-- 中部信息 -->
+          <view class="order-info">
+            <text class="hospital">{{ order.hospitalName }}{{ order.dept ? ' · ' + order.dept : '' }}</text>
+            <view class="info-row-inline">
+              <text class="label">被照护人：</text>
+              <text class="value">{{ order.patientName || order.userName || '—' }}</text>
+            </view>
+            <text class="time">{{ formatDate(order.startDate || order.createdAt) }}</text>
+          </view>
+
+          <!-- 底部：价格 + 操作按钮 -->
+          <view class="order-footer">
+            <text class="price">¥{{ order.totalPrice }}</text>
             <view class="footer-actions">
-              <view v-if="order.status === 'PENDING_PAY'" class="btn-pay" @click="payOrder(order.id)">去支付</view>
-              <view class="btn-detail" @click="viewDetail(order.id)">详情</view>
-              <view v-if="order.status === 'IN_SERVICE'" class="btn-log" @click="viewServiceLog(order.id)">查看服务日志</view>
+              <button
+                v-if="order.status === 'PENDING_PAY'"
+                class="btn-pay"
+                @click.stop="payOrder(order.id)"
+              >去支付</button>
+              <button
+                v-if="order.status === 'IN_SERVICE'"
+                class="btn-log"
+                @click.stop="viewServiceLog(order.id)"
+              >服务日志</button>
+              <button class="btn-detail" @click.stop="viewDetail(order.id)">详情</button>
             </view>
           </view>
         </view>
@@ -99,19 +98,36 @@ const loading = ref(false)
 const tabs = [
   { key: 'all', label: '全部' },
   { key: 'PENDING', label: '待支付/确认' },
-  { key: 'IN_SERVICE', label: '进行中' },
+  { key: 'IN_SERVICE', label: '服务中' },
   { key: 'COMPLETED', label: '已完成' }
 ]
 
 onShow(() => {
+  // 读取跳转时指定的 tab
+  const initTab = uni.getStorageSync('ordersInitTab')
+  if (initTab) {
+    currentTab.value = initTab
+    uni.removeStorageSync('ordersInitTab')
+  }
   loadOrders()
 })
 
 const loadOrders = async () => {
   loading.value = true
   try {
-    const res = await get('/api/care/orders/my', {}, { showLoading: false })
-    orders.value = Array.isArray(res) ? res : (res?.data || [])
+    const userInfo = (() => {
+      try { return JSON.parse(uni.getStorageSync('userInfo') || '{}') } catch { return {} }
+    })()
+    const patientId = userInfo.id || userInfo.patientId || ''
+    const params = patientId ? { patientId } : {}
+    const res = await get('/api/care/orders', params, { showLoading: false })
+    const list = Array.isArray(res) ? res : (res?.data || [])
+    // 按创建时间降序排列
+    orders.value = list.sort((a, b) => {
+      const ta = new Date(a.createdAt || 0).getTime()
+      const tb = new Date(b.createdAt || 0).getTime()
+      return tb - ta
+    })
   } catch (e) {
     orders.value = []
   } finally {
@@ -123,22 +139,43 @@ const filteredOrders = computed(() => {
   let result = orders.value
 
   if (currentTab.value === 'PENDING') {
-    result = result.filter(o => o.status === 'PENDING_PAY' || o.status === 'PENDING_ASSIGN')
+    // 待支付/确认：包含待支付、待分配、已分配
+    result = result.filter(o =>
+      o.status === 'PENDING_PAY' ||
+      o.status === 'PENDING_ASSIGN' ||
+      o.status === 'ASSIGNED'
+    )
   } else if (currentTab.value !== 'all') {
     result = result.filter(o => o.status === currentTab.value)
   }
 
-  if (searchKeyword.value) {
-    const kw = searchKeyword.value.toLowerCase()
+  const kw = searchKeyword.value.trim().toLowerCase()
+  if (kw) {
     result = result.filter(o =>
       (o.serviceName || '').toLowerCase().includes(kw) ||
+      (o.packageName || '').toLowerCase().includes(kw) ||
       (o.hospitalName || '').toLowerCase().includes(kw) ||
-      (o.patientName || '').toLowerCase().includes(kw)
+      (o.dept || '').toLowerCase().includes(kw) ||
+      (o.patientName || '').toLowerCase().includes(kw) ||
+      (o.userName || '').toLowerCase().includes(kw)
     )
   }
 
   return result
 })
+
+const getStatusText = (status) => {
+  const map = {
+    PENDING_PAY: '待支付',
+    PENDING_ASSIGN: '待分配',
+    ASSIGNED: '已分配',
+    IN_SERVICE: '服务中',
+    COMPLETED: '已完成',
+    CANCELLED: '已取消',
+    REFUNDED: '已退款'
+  }
+  return map[status] || status
+}
 
 const formatDate = (dateStr) => {
   if (!dateStr) return ''
@@ -163,16 +200,16 @@ const goHome = () => {
 </script>
 
 <style scoped>
-.page {
+.container {
   min-height: 100vh;
-  background: #f7f7f7;
+  background-color: #f5f5f5;
   display: flex;
   flex-direction: column;
 }
 
-/* 搜索栏 */
+/* 搜索框 */
 .search-bar {
-  background: #fff;
+  background: #ffffff;
   padding: 20rpx 24rpx;
 }
 
@@ -180,12 +217,12 @@ const goHome = () => {
   display: flex;
   align-items: center;
   background: #f5f5f5;
-  border-radius: 40rpx;
+  border-radius: 12rpx;
   padding: 0 24rpx;
   height: 72rpx;
 }
 
-.search-icon-text {
+.search-icon {
   font-size: 28rpx;
   margin-right: 12rpx;
   color: #999;
@@ -203,37 +240,47 @@ const goHome = () => {
   font-size: 28rpx;
 }
 
-/* Tab 栏 */
+.search-clear {
+  font-size: 28rpx;
+  color: #999;
+  padding-left: 12rpx;
+}
+
+/* Tab 栏 — 连体分段控件 */
 .tabs {
   display: flex;
-  background: #fff;
+  background-color: #ffffff;
+  padding: 16rpx 24rpx;
   border-bottom: 2rpx solid #f0f0f0;
 }
 
 .tab {
   flex: 1;
   text-align: center;
-  padding: 24rpx 0;
-  font-size: 26rpx;
-  color: #666;
-  position: relative;
+  padding: 14rpx 0;
+  font-size: 24rpx;
+  color: #333333;
+  background: #f5f5f5;
+  border-top: 2rpx solid #e0e0e0;
+  border-bottom: 2rpx solid #e0e0e0;
+  border-right: 2rpx solid #e0e0e0;
+  border-left: none;
+}
+
+.tab:first-child {
+  border-left: 2rpx solid #e0e0e0;
+  border-radius: 8rpx 0 0 8rpx;
+}
+
+.tab:last-child {
+  border-radius: 0 8rpx 8rpx 0;
 }
 
 .tab.active {
-  color: #FF6B35;
-  font-weight: bold;
-}
-
-.tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 48rpx;
-  height: 4rpx;
+  color: #ffffff;
   background: #FF6B35;
-  border-radius: 2rpx;
+  border-color: #FF6B35;
+  font-weight: bold;
 }
 
 /* 订单列表 */
@@ -242,16 +289,7 @@ const goHome = () => {
   padding: 16rpx 24rpx;
 }
 
-.loading-state {
-  padding: 120rpx 0;
-  text-align: center;
-}
-
-.loading-text {
-  font-size: 28rpx;
-  color: #bbb;
-}
-
+/* 空状态 */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -281,116 +319,134 @@ const goHome = () => {
   padding: 20rpx 60rpx;
   background: #FF6B35;
   color: #fff;
-  border-radius: 50rpx;
+  border-radius: 12rpx;
   font-size: 28rpx;
 }
 
 /* 订单卡片 */
 .order-card {
-  background: #fff;
+  background-color: #ffffff;
   border-radius: 16rpx;
-  margin-bottom: 20rpx;
-  overflow: hidden;
-  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
 }
 
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 28rpx 28rpx 16rpx;
+/* 第一行：服务名 + 状态 */
+.card-top {
+  margin-bottom: 16rpx;
 }
 
-.header-left {
+.card-top-left {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  flex-wrap: wrap;
+  gap: 12rpx;
 }
 
-.package-name {
-  font-size: 32rpx;
+.service-name {
+  font-size: 30rpx;
   font-weight: bold;
-  color: #222;
+  color: #222222;
 }
 
-.status-badge {
+/* 状态标签 — 各状态不同颜色 */
+.order-status {
   padding: 4rpx 14rpx;
   border-radius: 6rpx;
   font-size: 22rpx;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.status-badge.PENDING_PAY {
-  background: #fff0eb;
+.order-status.PENDING_PAY {
+  background-color: #fff0eb;
   color: #FF6B35;
   border: 2rpx solid #FF6B35;
 }
 
-.status-badge.in-service {
-  background: #e8f8f0;
-  color: #2ecc71;
-  border: 2rpx solid #2ecc71;
+.order-status.PENDING_ASSIGN {
+  background-color: #fffbe6;
+  color: #faad14;
+  border: 2rpx solid #faad14;
 }
 
-.status-badge.completed {
-  background: #f5f5f5;
-  color: #999;
+.order-status.ASSIGNED {
+  background-color: #e6f7ff;
+  color: #1890ff;
+  border: 2rpx solid #1890ff;
 }
 
-.status-badge.cancelled {
-  background: #f5f5f5;
-  color: #bbb;
+.order-status.IN_SERVICE {
+  background-color: #e8f8f0;
+  color: #52c41a;
+  border: 2rpx solid #52c41a;
 }
 
-.order-date {
+.order-status.COMPLETED {
+  background-color: #f5f5f5;
+  color: #888888;
+  border: 2rpx solid #d9d9d9;
+}
+
+.order-status.CANCELLED {
+  background-color: #fff1f0;
+  color: #ff4d4f;
+  border: 2rpx solid #ff4d4f;
+}
+
+.order-status.REFUNDED {
+  background-color: #f9f0ff;
+  color: #722ed1;
+  border: 2rpx solid #722ed1;
+}
+
+/* 卡片中部 */
+.order-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  margin-bottom: 20rpx;
+  padding-bottom: 20rpx;
+  border-bottom: 2rpx solid #f5f5f5;
+}
+
+.hospital {
+  font-size: 28rpx;
+  color: #555555;
+}
+
+.info-row-inline {
+  display: flex;
+  align-items: center;
+}
+
+.label {
   font-size: 26rpx;
-  color: #999;
+  color: #999999;
 }
 
-.card-body {
-  padding: 0 28rpx 20rpx;
-  border-bottom: 2rpx solid #f9f9f9;
+.value {
+  font-size: 26rpx;
+  color: #555555;
 }
 
-.info-row {
+.time {
+  font-size: 24rpx;
+  color: #999999;
+}
+
+/* 卡片底部 */
+.order-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10rpx 0;
 }
 
-.info-label {
-  font-size: 28rpx;
-  color: #666;
-}
-
-.info-value {
-  font-size: 28rpx;
-  color: #333;
-}
-
-.info-value.right {
-  text-align: right;
-  flex: 1;
-}
-
-.info-price {
-  font-size: 32rpx;
+.price {
+  font-size: 36rpx;
   font-weight: bold;
-  color: #222;
-}
-
-/* 卡片底部操作 */
-.card-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20rpx 28rpx;
-}
-
-.more-btn {
-  font-size: 32rpx;
-  color: #ccc;
-  letter-spacing: 2rpx;
+  color: #FF6B35;
 }
 
 .footer-actions {
@@ -400,29 +456,33 @@ const goHome = () => {
 }
 
 .btn-pay {
-  padding: 14rpx 36rpx;
-  background: #FF6B35;
-  color: #fff;
-  border-radius: 50rpx;
+  padding: 12rpx 32rpx;
+  background-color: #FF6B35;
+  color: #ffffff;
+  border: none;
+  border-radius: 8rpx;
   font-size: 26rpx;
   font-weight: bold;
-}
-
-.btn-detail {
-  padding: 14rpx 36rpx;
-  background: #fff;
-  color: #333;
-  border-radius: 50rpx;
-  font-size: 26rpx;
-  border: 2rpx solid #e0e0e0;
+  line-height: 1.5;
 }
 
 .btn-log {
-  padding: 14rpx 36rpx;
-  background: #FF6B35;
-  color: #fff;
-  border-radius: 50rpx;
+  padding: 12rpx 32rpx;
+  background-color: #ffffff;
+  color: #52c41a;
+  border: 2rpx solid #52c41a;
+  border-radius: 8rpx;
   font-size: 26rpx;
-  font-weight: bold;
+  line-height: 1.5;
+}
+
+.btn-detail {
+  padding: 12rpx 32rpx;
+  background-color: #ffffff;
+  color: #666666;
+  border: 2rpx solid #e0e0e0;
+  border-radius: 8rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
 }
 </style>
