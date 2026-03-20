@@ -78,11 +78,11 @@
               <text class="section-link" @click="activeTab = 'dispatch'">查看全部 →</text>
             </view>
             <view class="dispatch-preview-list">
-              <view v-if="recentOrders.length === 0" class="empty-msg">
-                <text class="empty-msg-text">暂无订单</text>
+              <view v-if="pendingOrders.slice(0,4).length === 0" class="empty-msg">
+                <text class="empty-msg-text">暂无待指派订单</text>
               </view>
               <view
-                v-for="order in recentOrders"
+                v-for="order in pendingOrders.slice(0,4)"
                 :key="order.id"
                 class="dpi-card"
                 :style="{ borderLeftColor: getStatusBorderColor(order.status) }"
@@ -136,34 +136,35 @@
               <text class="sticky-title">订单调度</text>
             </view>
 
-            <!-- 搜索栏 -->
-            <view class="dispatch-search-bar">
-              <view class="dispatch-search-wrap">
-                <text class="dispatch-search-icon">🔍</text>
-                <input
-                  v-model="dispatchSearchKey"
-                  class="dispatch-search-input"
-                  placeholder="搜索服务项 / 医院 / 科室 / 床位 / 姓名"
-                  placeholder-class="dispatch-search-placeholder"
-                  @input="onDispatchSearch"
-                />
-                <text v-if="dispatchSearchKey" class="dispatch-search-clear" @click="dispatchSearchKey = ''">✕</text>
+            <!-- 搜索栏 + Tab -->
+            <view class="dispatch-filter-box">
+              <view class="dispatch-search-bar">
+                <view class="dispatch-search-wrap">
+                  <text class="dispatch-search-icon">🔍</text>
+                  <input
+                    v-model="dispatchSearchKey"
+                    class="dispatch-search-input"
+                    placeholder="搜索服务项 / 医院 / 科室 / 床位 / 姓名"
+                    placeholder-class="dispatch-search-placeholder"
+                    @input="onDispatchSearch"
+                  />
+                  <text v-if="dispatchSearchKey" class="dispatch-search-clear" @click="dispatchSearchKey = ''">✕</text>
+                </view>
               </view>
-            </view>
-
-            <!-- 状态筛选 Tab -->
-            <view class="dispatch-tabs">
-              <view
-                v-for="tab in dispatchTabs"
-                :key="tab.key"
-                class="dispatch-tab"
-                :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }"
-                @click="dispatchStatusFilter = tab.key"
-              >{{ tab.label }}</view>
+              <view class="dispatch-tabs">
+                <view
+                  v-for="tab in dispatchTabs"
+                  :key="tab.key"
+                  class="dispatch-tab"
+                  :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }"
+                  @click="dispatchStatusFilter = tab.key"
+                >{{ tab.label }}</view>
+              </view>
             </view>
 
             <scroll-view
               scroll-y
+              :show-scrollbar="false"
               class="dispatch-list"
               @scrolltolower="loadMoreDispatchOrders"
             >
@@ -422,7 +423,7 @@
             <view class="nurse-filter-box">
               <view class="search-input-wrap">
                 <text class="search-icon-s">🔍</text>
-                <input class="search-input" v-model="nurseListQuery" placeholder="搜索护工姓名/标签" @input="handleNurseListSearch" />
+                <input class="search-input" v-model="nurseListQuery" placeholder="搜索护工姓名/标签" placeholder-class="dispatch-search-placeholder" @input="handleNurseListSearch" />
               </view>
               <view class="filter-tabs">
                 <text :class="['filter-tab', nurseStatusFilter === '' && 'active']" @click="setNurseStatusFilter('')">全部</text>
@@ -1478,9 +1479,9 @@ const handleLogout = () => {
 /* ========== Sticky Header ========== */
 .sticky-header {
   display: flex; align-items: center; padding: 20rpx 24rpx;
-  background: #fff; border-bottom: 2rpx solid #f3f4f6;
   position: sticky; top: 0; z-index: 10;
 }
+.sticky-header-row { display: flex; align-items: center; margin-bottom: 16rpx; }
 .sticky-title { font-size: 34rpx; font-weight: bold; color: #1f2937; flex: 1; }
 .back-btn { padding: 8rpx; margin-right: 8rpx; }
 .back-arrow { font-size: 36rpx; color: #4b5563; }
@@ -1520,7 +1521,7 @@ const handleLogout = () => {
 
 /* ========== Shortcuts ========== */
 .shortcut-grid { display: flex; gap: 20rpx; }
-.shortcut-item { flex: 1; background: #f9fafb; border-radius: 16rpx; padding: 20rpx; text-align: center; }
+.shortcut-item { flex: 1; background: #fff; border-radius: 20rpx; padding: 20rpx; text-align: center; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .shortcut-icon { width: 72rpx; height: 72rpx; border-radius: 50%; margin: 0 auto 12rpx; display: flex; align-items: center; justify-content: center; }
 .blue-bg { background: #dbeafe; }
 .green-bg { background: #dcfce7; }
@@ -1594,21 +1595,24 @@ const handleLogout = () => {
 .order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* ========== Dispatch Search & Filter ========== */
-.dispatch-search-bar { background: #fff; padding: 16rpx 24rpx 0; }
-.dispatch-search-wrap { display: flex; align-items: center; background: #f5f5f5; border-radius: 12rpx; padding: 0 24rpx; height: 72rpx; }
+.dispatch-search-bar { background: transparent; padding: 0; }
+.dispatch-search-wrap { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
+.dispatch-filter-box { padding: 20rpx 28rpx; display: flex; flex-direction: column; gap: 24rpx; }
 .dispatch-search-icon { font-size: 28rpx; flex-shrink: 0; }
 .dispatch-search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 .dispatch-search-placeholder { color: #bbb; font-size: 26rpx; }
 .dispatch-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
 
-.dispatch-tabs { display: flex; background: #f9fafb; border-radius: 16rpx; padding: 6rpx; margin: 0 24rpx 16rpx; }
+.dispatch-tabs { display: flex; background: #fff; border-radius: 20rpx; padding: 6rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .dispatch-tab { flex: 1; text-align: center; padding: 14rpx; font-size: 24rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; }
 .dispatch-tab:first-child { border-radius: 12rpx; }
 .dispatch-tab:last-child { border-radius: 12rpx; }
 .dispatch-tab-active { color: #fff; background: rgb(98, 106, 237); box-shadow: 0 2rpx 8rpx rgba(98,106,237,0.3); font-weight: 600; }
 
 /* ========== Dispatch - Order Card ========== */
-.dispatch-list { flex: 1; height: calc(100vh - 280rpx); padding: 20rpx 24rpx; box-sizing: border-box; }
+.dispatch-list { flex: 1; height: calc(100vh - 280rpx); padding: 0 28rpx 24rpx; box-sizing: border-box; }
+.dispatch-list ::-webkit-scrollbar { display: none; }
+.dispatch-list { scrollbar-width: none; }
 .order-card { background: #fff; border-radius: 20rpx; padding: 28rpx 24rpx; border-left: 6rpx solid #e5e7eb; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.08); margin-bottom: 24rpx; }
 .order-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; }
 .order-badge { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
@@ -1634,9 +1638,9 @@ const handleLogout = () => {
 
 /* ========== Search Box ========== */
 .search-box { padding: 20rpx 24rpx; background: #f9fafb; border-bottom: 2rpx solid #f3f4f6; }
-.search-input-wrap { display: flex; align-items: center; gap: 12rpx; background: #f5f5f5; border-radius: 12rpx; padding: 0 24rpx; height: 72rpx; }
+.search-input-wrap { display: flex; align-items: center; gap: 12rpx; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .search-icon-s { font-size: 26rpx; }
-.search-input { flex: 1; font-size: 26rpx; }
+.search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 
 /* ========== Nurse Select List ========== */
 .nurse-select-list { padding: 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
@@ -1693,10 +1697,10 @@ const handleLogout = () => {
 .confirm-dispatch-text { font-size: 30rpx; font-weight: bold; color: #fff; }
 
 /* ========== Nurse Management ========== */
-.nurse-list-header { padding: 24rpx 28rpx 0; }
-.nurse-list-title { font-size: 38rpx; font-weight: bold; color: #1f2937; }
-.nurse-filter-box { padding: 20rpx 28rpx; display: flex; flex-direction: column; gap: 16rpx; }
-.filter-tabs { display: flex; background: #f9fafb; border-radius: 16rpx; padding: 6rpx; }
+.nurse-list-header { padding: 20rpx 24rpx; position: sticky; top: 0; z-index: 10; }
+.nurse-list-title { font-size: 34rpx; font-weight: bold; color: #1f2937; }
+.nurse-filter-box { padding: 20rpx 28rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.filter-tabs { display: flex; background: #fff; border-radius: 20rpx; padding: 6rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .filter-tab { flex: 1; text-align: center; padding: 14rpx; font-size: 24rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; }
 .filter-tab.active { background: rgb(98, 106, 237); color: #fff; box-shadow: 0 2rpx 8rpx rgba(98,106,237,0.3); }
 .nurse-manage-list { padding: 0 28rpx 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
