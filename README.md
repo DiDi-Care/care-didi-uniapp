@@ -35,3 +35,12 @@ Care-DiDi-uniapp
 4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
 5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
 6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+
+
+|npm run dev:h5					|本地开发 H5			|.env.development	|
+|:-:							|:-:					|:-:				|
+|npm run build:h5				|构建 H5（默认生产）	|.env.production	|
+|npm run build:h5:test			|构建 H5 测试包			|.env.test			|
+|npm run build:h5:prod			|构建 H5 生产包			|.env.production	|
+|npm run build:mp-weixin:test	|构建微信小程序测试包	|.env.test			|
+|npm run build:mp-weixin:prod	|构建微信小程序生产包	|.env.production	|

@@ -5,15 +5,13 @@
  */
 
 // 根据编译环境自动选取基地址
+// H5 开发时走 vite proxy（BASE_URL 为空），小程序/APP 使用 .env 中的 VITE_API_BASE_URL
 const BASE_URL = (() => {
   // #ifdef H5
-  return '' // H5 走 vite proxy 即可
+  return import.meta.env.VITE_API_BASE_URL || ''
   // #endif
-  // #ifdef MP-WEIXIN
-  return 'https://api.caredidi.com'
-  // #endif
-  // #ifdef APP-PLUS
-  return 'https://api.caredidi.com'
+  // #ifdef MP-WEIXIN || APP-PLUS
+  return import.meta.env.VITE_API_BASE_URL || 'https://api.caredidi.com'
   // #endif
 })()
 
@@ -48,18 +46,32 @@ export const request = (options = {}) => {
       header: headers,
       timeout: 15000,
       success: (res) => {
-        if (res.statusCode === 200) {
-          resolve(res.data)
-        } else if (res.statusCode === 401) {
-          // Token 过期，清除并跳转登录
+        const data = res.data
+        const bodyCode = data?.code
+
+        // 后端统一用响应体 code 表示业务状态（HTTP 状态码始终为 200）
+        // code 401/403 且当前不是登录接口 → token 过期/无权限，跳登录页
+        const isAuthUrl = url.includes('/auth/login') || url.includes('/auth/loginOrSignup')
+        if (!isAuthUrl && (bodyCode === 401 || bodyCode === 403)) {
+          console.warn(`[request] 401/403 触发跳登录，来源接口: ${url}`, data)
           uni.removeStorageSync('token')
           uni.removeStorageSync('userInfo')
-          uni.reLaunch({ url: '/pages/login/login' })
-          reject(new Error('登录已过期，请重新登录'))
+          const msg = bodyCode === 401 ? '登录已过期，请重新登录' : '权限不足，请重新登录'
+          uni.showToast({ title: msg, icon: 'none', duration: 1500 })
+          setTimeout(() => {
+            uni.reLaunch({ url: '/pages/login/login' })
+          }, 1500)
+          reject(new Error(msg))
+          return
+        }
+
+        if (res.statusCode === 200) {
+          // 业务成功（code 200）或无 code 字段（如登录接口直接返回 token）
+          resolve(data)
         } else {
           if (showError) {
             uni.showToast({
-              title: res.data?.message || '请求失败',
+              title: data?.message || data?.msg || '请求失败',
               icon: 'none',
               duration: 2000
             })
