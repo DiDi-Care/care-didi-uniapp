@@ -92,7 +92,40 @@
     {
       "path": "pages/manager/index",
       "style": {
-        "navigationBarTitleText": "项目经理工作台"
+        "navigationBarTitleText": "派单工作台",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/manager/pending",
+      "style": {
+        "navigationBarTitleText": "待派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/dispatch",
+      "style": {
+        "navigationBarTitleText": "派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/assigned",
+      "style": {
+        "navigationBarTitleText": "已派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/analytics",
+      "style": {
+        "navigationBarTitleText": "数据分析",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
       }
     },
     {

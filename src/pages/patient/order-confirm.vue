@@ -509,6 +509,8 @@ const submitOrder = async () => {
       endDate: endTime.value ? endTime.value + ':00' : '',
       patientId: userInfo.id || userInfo.patientId || '',
       patientName: selectedMember.value.name,
+      patientAge: selectedMember.value.age || null,
+      patientGender: selectedMember.value.gender || '',
       contactPhone: contactPhone.value,
       contactName: selectedMember.value.name,
       notes: notes.value,
