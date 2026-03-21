@@ -49,33 +49,11 @@
           </view>
 
           <!-- 快捷入口 -->
-          <view class="section-box">
-            <text class="section-label">快捷入口</text>
-            <view class="shortcut-grid">
-              <view class="shortcut-item" @click="setSubPage('team-performance')">
-                <view class="shortcut-icon blue-bg"><image class="shortcut-icon-img" src="/static/manager/shortcut-team.png" mode="aspectFit" /></view>
-                <text class="shortcut-text">团队业绩</text>
-              </view>
-              <view class="shortcut-item" @click="setSubPage('schedule-manager')">
-                <view class="shortcut-icon green-bg"><image class="shortcut-icon-img" src="/static/manager/shortcut-schedule.png" mode="aspectFit" /></view>
-                <text class="shortcut-text">排班管理</text>
-              </view>
-              <view class="shortcut-item" @click="setSubPage('complaint-handle')">
-                <view class="shortcut-icon red-bg"><image class="shortcut-icon-img" src="/static/manager/shortcut-complaint.png" mode="aspectFit" /></view>
-                <text class="shortcut-text">投诉处理</text>
-              </view>
-              <view class="shortcut-item" @click="setSubPage('quality-inspection')">
-                <view class="shortcut-icon yellow-bg"><image class="shortcut-icon-img" src="/static/manager/shortcut-quality.png" mode="aspectFit" /></view>
-                <text class="shortcut-text">质检巡查</text>
-              </view>
-            </view>
-          </view>
-
           <!-- 订单调度 -->
           <view class="section-box">
             <view class="section-header-row">
               <text class="section-label">订单调度</text>
-              <text class="section-link" @click="activeTab = 'dispatch'">查看全部 →</text>
+              <text class="section-link" @click="activeTab = 'dispatch'; dispatchStatusFilter = 'PENDING_ASSIGN'">查看全部 →</text>
             </view>
             <view class="dispatch-preview-list">
               <view v-if="pendingOrders.slice(0,4).length === 0" class="empty-msg">
@@ -1503,8 +1481,8 @@ const handleLogout = () => {
 .home-actions { display: flex; gap: 16rpx; }
 
 /* ========== Stats Cards ========== */
-.stats-cards { display: flex; gap: 0; padding: 0 28rpx 24rpx; background: #fff; border-radius: 20rpx; margin: 0 24rpx 24rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
-.stat-card-mini { flex: 1; text-align: center; padding: 24rpx 8rpx; border-right: 2rpx solid #f3f4f6; }
+.stats-cards { display: flex; gap: 16rpx; padding: 0 28rpx 24rpx; background: transparent; }
+.stat-card-mini { flex: 1; text-align: center; padding: 24rpx 8rpx; background: #fff; border-radius: 20rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .stat-card-mini:last-child { border-right: none; }
 .stat-mini-num { font-size: 44rpx; font-weight: bold; display: block; margin-bottom: 6rpx; }
 .stat-mini-num.indigo { color: #6366f1; }
