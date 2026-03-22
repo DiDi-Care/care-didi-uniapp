@@ -62,7 +62,7 @@
       </view>
 
       <view class="section-head">
-        <text class="section-title">待服务</text>
+        <text class="section-title">待接单</text>
       </view>
 
       <template v-if="loading">
@@ -75,17 +75,24 @@
       <view v-else-if="waitingAcceptOrders.length === 0" class="empty card">
         <text class="empty-tip">暂无待接单服务</text>
       </view>
-      <view v-else v-for="item in waitingAcceptOrders" :key="`wait-${item.id}`" class="order-card card card-press waiting-card">
+      <view v-else v-for="item in waitingAcceptOrders" :key="`wait-${item.id}`" class="order-card card card-press waiting-card" @click="go(`/pages/nurse/order-detail?id=${item.id}&from=home`)">
         <view class="order-row">
           <view>
             <text class="order-name">{{ item.serviceName || '护理服务' }}</text>
-            <text class="order-sub">{{ item.patientName || '未知患者' }}</text>
+            <text class="order-sub">{{ formatPatientMeta(item) }}</text>
             <text class="order-location">{{ formatLocation(item) }}</text>
           </view>
-          <text class="status-tag waiting">待接单</text>
+          <view class="order-row-right">
+            <text class="status-tag waiting">待接单</text>
+            <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+          </view>
         </view>
         <view class="order-footer">
-          <text class="order-date">服务时间：{{ formatServiceRange(item) }}</text>
+          <view class="order-time-wrap">
+            <text class="order-date">开始时间：{{ formatDateTime(item.startDate || item.serviceStartedAt || item.createdAt) }}</text>
+            <text class="order-date">结束时间：{{ formatDateTime(item.endDate) }}</text>
+          </view>
+          <text class="order-amount">{{ formatAmount(item) }}</text>
         </view>
         <view class="action-row">
           <view class="reject-btn" :class="{ disabled: handlingOrderId === item.id }" @click="handleReject(item)">
@@ -106,36 +113,63 @@
         <text class="empty-tip">暂无进行中服务</text>
         <text class="empty-sub">去抢单大厅接一单吧</text>
       </view>
-      <view v-else-if="!loading" v-for="item in activeOrders" :key="item.id" class="order-card card card-press">
+      <view v-else-if="!loading" v-for="item in activeOrders" :key="item.id" class="order-card card card-press" @click="go(`/pages/nurse/order-detail?id=${item.id}&from=home`)">
         <view class="order-row">
           <view>
             <text class="order-name">{{ item.serviceName || '护理服务' }}</text>
-            <text class="order-sub">{{ item.patientName || '未知患者' }}</text>
+            <text class="order-sub">{{ formatPatientMeta(item) }}</text>
             <text class="order-location">{{ formatLocation(item) }}</text>
           </view>
-          <text :class="['status-tag', item.status === 'IN_SERVICE' ? 'status-tag-in-service' : 'status-tag-pending-service']">
-            {{ item.status === 'PENDING_SERVICE' ? '待服务' : '服务中' }}
-          </text>
+          <view class="order-row-right">
+            <text :class="['status-tag', item.status === 'IN_SERVICE' ? 'status-tag-in-service' : 'status-tag-pending-service']">
+              {{ item.status === 'PENDING_SERVICE' ? '待服务' : '服务中' }}
+            </text>
+            <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+          </view>
         </view>
         <view class="order-footer">
-          <text class="order-date">服务时间：{{ formatServiceRange(item) }}</text>
+          <view class="order-time-wrap">
+            <text class="order-date">开始时间：{{ formatDateTime(item.startDate || item.serviceStartedAt || item.createdAt) }}</text>
+            <text class="order-date">结束时间：{{ formatDateTime(item.endDate) }}</text>
+          </view>
+          <text class="order-amount">{{ formatAmount(item) }}</text>
         </view>
-        <view class="service-action-row">
+        <view class="service-action-row" @click.stop>
           <view
             v-if="item.status === 'PENDING_SERVICE'"
             class="start-service-btn"
             :class="{ disabled: handlingOrderId === item.id }"
-            @click="handleStartService(item)"
+            @click.stop="handleStartService(item)"
           >
             <text class="start-service-btn-text">开始服务</text>
           </view>
-          <view
-            v-else
-            class="write-log-btn"
-            @click="go(`/pages/nurse/service-log?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
-          >
-            <text class="write-log-btn-text">写日志</text>
-          </view>
+          <template v-else>
+            <view
+              v-if="canCompleteService(item)"
+              class="service-double-row"
+            >
+              <view
+                class="finish-service-btn"
+                :class="{ disabled: handlingOrderId === item.id }"
+                @click.stop="handleCompleteService(item)"
+              >
+                <text class="finish-service-btn-text">完成服务</text>
+              </view>
+              <view
+                class="write-log-btn"
+                @click.stop="go(`/pages/nurse/service-log-add?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
+              >
+                <text class="write-log-btn-text">添加护理日志</text>
+              </view>
+            </view>
+            <view
+              v-else
+              class="write-log-btn"
+              @click.stop="go(`/pages/nurse/service-log-add?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
+            >
+              <text class="write-log-btn-text">添加护理日志</text>
+            </view>
+          </template>
         </view>
       </view>
     </view>
@@ -151,9 +185,9 @@ import NurseTabbar from './components/NurseTabbar.vue'
 
 const nurseName = ref('李阿姨')
 const nurseRating = ref(4.9)
-const serviceHours = ref(128)
-const todayIncome = ref('320.00')
-const monthIncome = ref('8500.00')
+const serviceHours = ref(0)
+const todayIncome = ref('0.00')
+const monthIncome = ref('0.00')
 const orders = ref([])
 const loading = ref(true)
 const handlingOrderId = ref('')
@@ -176,12 +210,23 @@ onMounted(async () => {
     } catch (e) {}
   }
   await loadOrders()
+  await loadNurseStats()
   loading.value = false
 })
 
 async function loadOrders() {
-  const res = await get('/api/care/nurse/orders', {}, { showLoading: false })
+  const res = await get('/api/care/nurse/orders', {
+    statuses: 'WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE'
+  }, { showLoading: false })
   orders.value = Array.isArray(res) ? res : []
+}
+
+async function loadNurseStats() {
+  const res = await get('/api/care/nurse/stats', {}, { showLoading: false })
+  const stats = res && typeof res === 'object' ? res : {}
+  serviceHours.value = Number(stats.serviceHours || 0)
+  todayIncome.value = Number(stats.todayIncome || 0).toFixed(2)
+  monthIncome.value = Number(stats.monthIncome || 0).toFixed(2)
 }
 
 async function handleAccept(item) {
@@ -191,6 +236,7 @@ async function handleAccept(item) {
     await post('/api/care/nurse/orders/accept', { orderId: item.id }, { showLoading: true })
     uni.showToast({ title: '已接单', icon: 'success' })
     await loadOrders()
+    await loadNurseStats()
   } catch (e) {
   } finally {
     handlingOrderId.value = ''
@@ -199,6 +245,19 @@ async function handleAccept(item) {
 
 async function handleReject(item) {
   if (!item?.id || handlingOrderId.value) return
+
+  const confirmRes = await new Promise(resolve => {
+    uni.showModal({
+      title: '确认拒绝',
+      content: '确认要拒绝该服务单吗？',
+      confirmText: '确认拒绝',
+      cancelText: '取消',
+      success: resolve,
+      fail: () => resolve({ confirm: false })
+    })
+  })
+  if (!confirmRes?.confirm) return
+
   handlingOrderId.value = item.id
   try {
     await patch(`/api/care/orders/${item.id}/status`, { status: 'PENDING_ASSIGN', reason: '护工拒绝接单' }, { showLoading: true })
@@ -221,6 +280,37 @@ async function handleStartService(item) {
   } finally {
     handlingOrderId.value = ''
   }
+}
+
+async function handleCompleteService(item) {
+  if (!item?.id || handlingOrderId.value) return
+
+  const confirmRes = await new Promise(resolve => {
+    uni.showModal({
+      title: '确认完成',
+      content: '确认该服务已完成吗？完成后订单将变为已完成状态。',
+      confirmText: '确认完成',
+      cancelText: '取消',
+      success: resolve,
+      fail: () => resolve({ confirm: false })
+    })
+  })
+  if (!confirmRes?.confirm) return
+
+  handlingOrderId.value = item.id
+  try {
+    await patch(`/api/care/orders/${item.id}/status`, { status: 'COMPLETED' }, { showLoading: true })
+    uni.showToast({ title: '已完成服务', icon: 'success' })
+    await loadOrders()
+  } catch (e) {
+  } finally {
+    handlingOrderId.value = ''
+  }
+}
+
+function canCompleteService(item) {
+  // 只要已开始服务，就允许手动完成（支持提前完成）
+  return !!item && ['IN_SERVICE', 'ACTIVE'].includes(item.status)
 }
 
 function go(url) {
@@ -257,6 +347,20 @@ function formatLocation(item) {
   const dept = item?.departmentName || item?.department || '未知科室'
   const bed = item?.bedNumber || '-'
   return `${hospital} · ${dept} · ${bed}床`
+}
+
+function formatAmount(item) {
+  const raw = item?.dispatchCommission ?? item?.commission ?? item?.actualPayment ?? item?.totalPrice
+  const num = Number(raw)
+  if (!Number.isFinite(num)) return '¥0.00'
+  return `¥${num.toFixed(2)}`
+}
+
+function formatPatientMeta(item) {
+  const name = item?.patientName || '未知患者'
+  const gender = item?.patientGender || '-'
+  const agePart = item?.patientAge ? `${item.patientAge}岁` : '-'
+  return `${name} · ${gender} · ${agePart}`
 }
 </script>
 
@@ -324,31 +428,55 @@ function formatLocation(item) {
 .card-press { transition: transform 0.16s ease, box-shadow 0.16s ease; }
 .card-press:active { transform: scale(0.985); box-shadow: 0 4rpx 14rpx rgba(31, 41, 55, 0.08); }
 .order-row { display: flex; align-items: center; justify-content: space-between; }
+.order-row-right { display: flex; align-items: center; gap: 10rpx; flex-shrink: 0; }
+.arrow-icon { width: 28rpx; height: 28rpx; opacity: 0.5; }
 .order-name { font-size: 30rpx; font-weight: 700; color: #111827; }
 .status-tag { font-size: 20rpx; padding: 6rpx 14rpx; border-radius: 16rpx; }
 .status-tag.waiting { background: #e0ecff; color: #1d4ed8; }
-.status-tag-pending-service { background: #fef3c7; color: #b45309; }
-.status-tag-in-service { background: #dcfce7; color: #166534; }
+.status-tag-pending-service { background: #e0ecff; color: #1d4ed8; }
+.status-tag-in-service { background: rgb(254, 243, 202); color: #b45309; }
+.status-tag-completed { background: #dcfce7; color: #166534; }
 .order-sub { display: block; margin-top: 8rpx; font-size: 24rpx; color: #4b5563; }
 .order-location { display: block; margin-top: 8rpx; font-size: 22rpx; color: #6b7280; }
-.order-footer { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #f3f4f6; display: flex; justify-content: flex-start; align-items: center; }
-.order-date { font-size: 22rpx; color: #9ca3af; }
+.order-footer { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #f3f4f6; display: flex; justify-content: space-between; align-items: flex-start; gap: 12rpx; }
+.order-time-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.order-date { display: block; font-size: 22rpx; color: #9ca3af; line-height: 1.4; }
+.order-amount { font-size: 24rpx; color: #ea580c; font-weight: 700; flex-shrink: 0; margin-top: 2rpx; }
 .log-link { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
 .action-row { margin-top: 16rpx; display: flex; gap: 16rpx; }
-.reject-btn, .accept-btn { flex: 1; height: 72rpx; border-radius: 14rpx; display: flex; align-items: center; justify-content: center; }
+.reject-btn, .accept-btn { flex: 1; height: 74rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; }
 .reject-btn { background: #fff1f2; border: 1rpx solid #fecdd3; }
-.accept-btn { background: #22c55e; }
+.accept-btn {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  box-shadow: 0 10rpx 30rpx rgba(234, 88, 12, 0.3);
+}
 .reject-btn-text { color: #e11d48; font-size: 24rpx; font-weight: 600; }
-.accept-btn-text { color: #fff; font-size: 24rpx; font-weight: 600; }
+.accept-btn-text { color: #fff; font-size: 28rpx; font-weight: 700; }
 .reject-btn.disabled, .accept-btn.disabled { opacity: 0.55; pointer-events: none; }
 .service-action-row { margin-top: 16rpx; }
+.service-double-row { width: 100%; display: flex; gap: 16rpx; }
 .start-service-btn,
-.write-log-btn { width: 100%; height: 76rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; }
-.start-service-btn { background: #f59e0b; }
-.start-service-btn-text { color: #fff; font-size: 26rpx; font-weight: 700; }
+.write-log-btn,
+.finish-service-btn { width: 100%; height: 74rpx; border-radius: 16rpx; display: flex; align-items: center; justify-content: center; }
+.start-service-btn {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  box-shadow: 0 10rpx 30rpx rgba(234, 88, 12, 0.3);
+}
+.start-service-btn-text { color: #fff; font-size: 28rpx; font-weight: 700; }
 .start-service-btn.disabled { opacity: 0.55; pointer-events: none; }
-.write-log-btn { background: #eef2ff; border: 1rpx solid #c7d2fe; }
-.write-log-btn-text { color: #4f46e5; font-size: 26rpx; font-weight: 700; }
+.finish-service-btn {
+  flex: 1;
+  background: #dcfce7;
+  border: 1rpx solid #86efac;
+}
+.finish-service-btn-text { color: #166534; font-size: 28rpx; font-weight: 700; }
+.finish-service-btn.disabled { opacity: 0.55; pointer-events: none; }
+.write-log-btn {
+  flex: 1;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  box-shadow: 0 10rpx 30rpx rgba(234, 88, 12, 0.3);
+}
+.write-log-btn-text { color: #fff; font-size: 28rpx; font-weight: 700; }
 .skeleton { animation: pulse 1.3s ease-in-out infinite; }
 .sk-line { height: 20rpx; border-radius: 999rpx; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); margin-bottom: 14rpx; }
 .sk-line:last-child { margin-bottom: 0; }

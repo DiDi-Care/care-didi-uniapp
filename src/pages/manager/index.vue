@@ -1420,6 +1420,10 @@ const handleConfirmDispatch = async () => {
     uni.showToast({ title: '请填写佣金', icon: 'none' })
     return
   }
+  if (!dispatchConfig.tasks.length) {
+    uni.showToast({ title: '请至少选择1个护理日志任务', icon: 'none' })
+    return
+  }
   submitting.value = true
   try {
     const orderId = selectedOrder.value._backendId || selectedOrder.value.id

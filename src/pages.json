@@ -108,6 +108,12 @@
       }
     },
     {
+      "path": "pages/nurse/service-log-add",
+      "style": {
+        "navigationBarTitleText": "创建护理日志"
+      }
+    },
+    {
       "path": "pages/nurse/wallet",
       "style": {
         "navigationBarTitleText": "我的钱包"
@@ -129,6 +135,12 @@
       "path": "pages/nurse/schedule",
       "style": {
         "navigationBarTitleText": "我的排班"
+      }
+    },
+    {
+      "path": "pages/nurse/order-detail",
+      "style": {
+        "navigationBarTitleText": "订单详情"
       }
     },
     {

@@ -53,6 +53,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
 import NurseTabbar from './components/NurseTabbar.vue'
 
@@ -72,6 +73,14 @@ const greeting = computed(() => {
 })
 
 onMounted(async () => {
+  await loadProfile()
+})
+
+onShow(async () => {
+  await loadNurseStats()
+})
+
+async function loadProfile() {
   const raw = uni.getStorageSync('userInfo')
   if (raw) {
     try {
@@ -79,31 +88,18 @@ onMounted(async () => {
       nurseName.value = u.nurseName || u.name || '李阿姨'
       nurseScore.value = Number(u.nurseRating || u.score || 5)
       if (u.balance != null) balance.value = Number(u.balance).toFixed(2)
-      if (u.serviceHours != null) serviceHours.value = Number(u.serviceHours || 0)
       if (u.points != null) nursePoints.value = Number(u.points || 0).toFixed(2)
     } catch (e) {}
   }
+}
 
-  const txs = await get('/api/care/nurse/transactions', {}, { showLoading: false })
-  const list = Array.isArray(txs) ? txs : []
-  const now = new Date()
-  let today = 0
-  let month = 0
-
-  list.forEach((i) => {
-    if (i.type !== 'income') return
-    const d = new Date(i.createdAt)
-    if (Number.isNaN(d.getTime())) return
-    const amount = Number(i.amount || 0)
-    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
-      month += amount
-      if (d.getDate() === now.getDate()) today += amount
-    }
-  })
-
-  todayIncome.value = today.toFixed(0)
-  monthIncome.value = month.toFixed(0)
-})
+async function loadNurseStats() {
+  const res = await get('/api/care/nurse/stats', {}, { showLoading: false })
+  const stats = res && typeof res === 'object' ? res : {}
+  serviceHours.value = Number(stats.serviceHours || 0)
+  todayIncome.value = Number(stats.todayIncome || 0).toFixed(2)
+  monthIncome.value = Number(stats.monthIncome || 0).toFixed(2)
+}
 
 function go(url) {
   uni.navigateTo({ url })
