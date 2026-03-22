@@ -3,8 +3,10 @@
     <!-- 筛选栏 -->
     <view class="filter-bar">
       <view class="status-tabs">
-        <text :class="['tab', statusFilter === 'ASSIGNED' && 'active']" @click="setFilter('ASSIGNED')">已派单</text>
+        <text :class="['tab', statusFilter === 'WAITING_NURSE_ACCEPT' && 'active']" @click="setFilter('WAITING_NURSE_ACCEPT')">待接单</text>
+        <text :class="['tab', statusFilter === 'PENDING_SERVICE' && 'active']" @click="setFilter('PENDING_SERVICE')">待服务</text>
         <text :class="['tab', statusFilter === 'IN_SERVICE' && 'active']" @click="setFilter('IN_SERVICE')">服务中</text>
+        <text :class="['tab', statusFilter === 'CANCELLED' && 'active']" @click="setFilter('CANCELLED')">已取消</text>
         <text :class="['tab', statusFilter === 'ALL' && 'active']" @click="setFilter('ALL')">全部</text>
       </view>
     </view>
@@ -22,8 +24,8 @@
         <view class="order-card" v-for="order in filteredOrders" :key="order.id">
           <view class="order-header">
             <text class="order-no">{{ order.orderNo || '---' }}</text>
-            <text :class="['status-tag', order.status === 'ASSIGNED' ? 'assigned' : 'in-service']">
-              {{ order.status === 'ASSIGNED' ? '已派单' : '服务中' }}
+            <text :class="['status-tag', getStatusTagClass(order.status)]">
+              {{ getStatusText(order.status) }}
             </text>
           </view>
 
@@ -77,15 +79,26 @@ import { ref, computed, onMounted } from 'vue'
 import { get } from '../../utils/request.js'
 
 const orders = ref([])
-const statusFilter = ref('ASSIGNED')
+const statusFilter = ref('WAITING_NURSE_ACCEPT')
 const loading = ref(true)
 
 const statusLabel = computed(() => {
-  return statusFilter.value === 'ASSIGNED' ? '已派单' : statusFilter.value === 'IN_SERVICE' ? '服务中' : ''
+  return statusFilter.value === 'WAITING_NURSE_ACCEPT'
+    ? '待接单'
+    : statusFilter.value === 'PENDING_SERVICE'
+      ? '待服务'
+      : statusFilter.value === 'IN_SERVICE'
+        ? '服务中'
+        : '已取消'
 })
+
+const CANCELLED_STATUSES = ['CANCELLED_USER_UNREFUNDED', 'CANCELLED_USER_REFUNDED', 'CANCELLED_NURSE']
 
 const filteredOrders = computed(() => {
   if (statusFilter.value === 'ALL') return orders.value
+  if (statusFilter.value === 'CANCELLED') {
+    return orders.value.filter(o => CANCELLED_STATUSES.includes(o.status))
+  }
   return orders.value.filter(o => o.status === statusFilter.value)
 })
 
@@ -96,17 +109,31 @@ onMounted(() => {
 const loadOrders = async () => {
   loading.value = true
   try {
-    // 获取已派单和服务中的订单
-    const [assignedRes, inServiceRes] = await Promise.all([
-      get('/api/care/orders', { status: 'ASSIGNED' }, { showLoading: false, showError: false }).catch(() => []),
-      get('/api/care/orders', { status: 'IN_SERVICE' }, { showLoading: false, showError: false }).catch(() => [])
+    // 获取派单后相关状态 + 取消状态，避免状态扩展后页面不显示
+    const [waitingRes, pendingServiceRes, inServiceRes, cancelledUnrefundedRes, cancelledRefundedRes, cancelledNurseRes] = await Promise.all([
+      get('/api/care/orders', { status: 'WAITING_NURSE_ACCEPT' }, { showLoading: false, showError: false }).catch(() => []),
+      get('/api/care/orders', { status: 'PENDING_SERVICE' }, { showLoading: false, showError: false }).catch(() => []),
+      get('/api/care/orders', { status: 'IN_SERVICE' }, { showLoading: false, showError: false }).catch(() => []),
+      get('/api/care/orders', { status: 'CANCELLED_USER_UNREFUNDED' }, { showLoading: false, showError: false }).catch(() => []),
+      get('/api/care/orders', { status: 'CANCELLED_USER_REFUNDED' }, { showLoading: false, showError: false }).catch(() => []),
+      get('/api/care/orders', { status: 'CANCELLED_NURSE' }, { showLoading: false, showError: false }).catch(() => [])
     ])
     const all = []
-    if (Array.isArray(assignedRes)) all.push(...assignedRes)
+    if (Array.isArray(waitingRes)) all.push(...waitingRes)
+    if (Array.isArray(pendingServiceRes)) all.push(...pendingServiceRes)
     if (Array.isArray(inServiceRes)) all.push(...inServiceRes)
-    // 按时间倒序
-    all.sort((a, b) => new Date(b.assignedAt || b.createdAt) - new Date(a.assignedAt || a.createdAt))
-    orders.value = all
+    if (Array.isArray(cancelledUnrefundedRes)) all.push(...cancelledUnrefundedRes)
+    if (Array.isArray(cancelledRefundedRes)) all.push(...cancelledRefundedRes)
+    if (Array.isArray(cancelledNurseRes)) all.push(...cancelledNurseRes)
+
+    // 去重并按时间倒序
+    const dedup = Object.values(all.reduce((acc, item) => {
+      if (item && item.id) acc[item.id] = item
+      return acc
+    }, {}))
+
+    dedup.sort((a, b) => new Date(b.assignedAt || b.createdAt || 0) - new Date(a.assignedAt || a.createdAt || 0))
+    orders.value = dedup
   } catch (e) {
     console.error('加载订单失败:', e)
   } finally {
@@ -116,6 +143,27 @@ const loadOrders = async () => {
 
 const setFilter = (status) => {
   statusFilter.value = status
+}
+
+const getStatusText = (status) => {
+  const map = {
+    WAITING_NURSE_ACCEPT: '待接单',
+    PENDING_SERVICE: '待服务',
+    IN_SERVICE: '服务中',
+    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
+    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
+    CANCELLED_NURSE: '护工取消'
+  }
+  return map[status] || status || '未知状态'
+}
+
+const getStatusTagClass = (status) => {
+  if (status === 'WAITING_NURSE_ACCEPT') return 'assigned'
+  if (status === 'PENDING_SERVICE') return 'pending-service'
+  if (status === 'IN_SERVICE') return 'in-service'
+  if (status === 'CANCELLED_USER_UNREFUNDED' || status === 'CANCELLED_NURSE') return 'cancelled'
+  if (status === 'CANCELLED_USER_REFUNDED') return 'cancelled-refunded'
+  return 'in-service'
 }
 
 const callNurse = (order) => {
@@ -146,9 +194,9 @@ const formatDateTime = (dateStr) => {
   background: #fff;
   border-bottom: 2rpx solid #f0f0f0;
 }
-.status-tabs { display: flex; gap: 16rpx; }
+.status-tabs { display: flex; flex-wrap: wrap; gap: 12rpx; }
 .tab {
-  font-size: 26rpx; padding: 10rpx 30rpx;
+  font-size: 24rpx; padding: 10rpx 24rpx;
   border-radius: 30rpx; background: #f5f7fa;
   color: #666;
 }
@@ -178,7 +226,10 @@ const formatDateTime = (dateStr) => {
   border-radius: 20rpx;
 }
 .status-tag.assigned { background: #e6f7ff; color: #1890ff; }
+.status-tag.pending-service { background: #f0f5ff; color: #2f54eb; }
 .status-tag.in-service { background: #f6ffed; color: #52c41a; }
+.status-tag.cancelled { background: #fff1f0; color: #ff4d4f; }
+.status-tag.cancelled-refunded { background: #f9f0ff; color: #722ed1; }
 
 /* Body */
 .order-body { margin-bottom: 16rpx; }

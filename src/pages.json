@@ -90,6 +90,54 @@
       }
     },
     {
+      "path": "pages/nurse/orders",
+      "style": {
+        "navigationBarTitleText": "我的订单"
+      }
+    },
+    {
+      "path": "pages/nurse/pool",
+      "style": {
+        "navigationBarTitleText": "抢单大厅"
+      }
+    },
+    {
+      "path": "pages/nurse/service-log",
+      "style": {
+        "navigationBarTitleText": "护理日志"
+      }
+    },
+    {
+      "path": "pages/nurse/wallet",
+      "style": {
+        "navigationBarTitleText": "我的钱包"
+      }
+    },
+    {
+      "path": "pages/nurse/training",
+      "style": {
+        "navigationBarTitleText": "培训中心"
+      }
+    },
+    {
+      "path": "pages/nurse/report",
+      "style": {
+        "navigationBarTitleText": "异常上报"
+      }
+    },
+    {
+      "path": "pages/nurse/schedule",
+      "style": {
+        "navigationBarTitleText": "我的排班"
+      }
+    },
+    {
+      "path": "pages/nurse/mine",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
       "path": "pages/manager/index",
       "style": {
         "navigationBarTitleText": "派单工作台",

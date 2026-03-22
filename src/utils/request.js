@@ -51,7 +51,7 @@ export const request = (options = {}) => {
 
         // 后端统一用响应体 code 表示业务状态（HTTP 状态码始终为 200）
         // code 401/403 且当前不是登录接口 → token 过期/无权限，跳登录页
-        const isAuthUrl = url.includes('/auth/login') || url.includes('/auth/loginOrSignup')
+        const isAuthUrl = url.includes('/auth/login')
         if (!isAuthUrl && (bodyCode === 401 || bodyCode === 403)) {
           console.warn(`[request] 401/403 触发跳登录，来源接口: ${url}`, data)
           uni.removeStorageSync('token')

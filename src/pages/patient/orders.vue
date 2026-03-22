@@ -97,7 +97,7 @@ const loading = ref(false)
 
 const tabs = [
   { key: 'all', label: '全部' },
-  { key: 'PENDING', label: '待支付/确认' },
+  { key: 'PENDING', label: '待支付/待服务' },
   { key: 'IN_SERVICE', label: '服务中' },
   { key: 'COMPLETED', label: '已完成' }
 ]
@@ -139,11 +139,12 @@ const filteredOrders = computed(() => {
   let result = orders.value
 
   if (currentTab.value === 'PENDING') {
-    // 待支付/确认：包含待支付、待分配、已分配
+    // 待支付/待服务
     result = result.filter(o =>
       o.status === 'PENDING_PAY' ||
       o.status === 'PENDING_ASSIGN' ||
-      o.status === 'ASSIGNED'
+      o.status === 'WAITING_NURSE_ACCEPT' ||
+      o.status === 'PENDING_SERVICE'
     )
   } else if (currentTab.value !== 'all') {
     result = result.filter(o => o.status === currentTab.value)
@@ -168,11 +169,13 @@ const getStatusText = (status) => {
   const map = {
     PENDING_PAY: '待支付',
     PENDING_ASSIGN: '待分配',
-    ASSIGNED: '已分配',
+    WAITING_NURSE_ACCEPT: '护工待接单',
+    PENDING_SERVICE: '待服务',
     IN_SERVICE: '服务中',
     COMPLETED: '已完成',
-    CANCELLED: '已取消',
-    REFUNDED: '已退款'
+    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
+    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
+    CANCELLED_NURSE: '护工取消'
   }
   return map[status] || status
 }
@@ -371,10 +374,16 @@ const goHome = () => {
   border: 2rpx solid #faad14;
 }
 
-.order-status.ASSIGNED {
+.order-status.WAITING_NURSE_ACCEPT {
   background-color: #e6f7ff;
   color: #1890ff;
   border: 2rpx solid #1890ff;
+}
+
+.order-status.PENDING_SERVICE {
+  background-color: #f0f5ff;
+  color: #2f54eb;
+  border: 2rpx solid #2f54eb;
 }
 
 .order-status.IN_SERVICE {
@@ -389,16 +398,22 @@ const goHome = () => {
   border: 2rpx solid #d9d9d9;
 }
 
-.order-status.CANCELLED {
+.order-status.CANCELLED_USER_UNREFUNDED {
   background-color: #fff1f0;
   color: #ff4d4f;
   border: 2rpx solid #ff4d4f;
 }
 
-.order-status.REFUNDED {
+.order-status.CANCELLED_USER_REFUNDED {
   background-color: #f9f0ff;
   color: #722ed1;
   border: 2rpx solid #722ed1;
+}
+
+.order-status.CANCELLED_NURSE {
+  background-color: #fff2e8;
+  color: #fa541c;
+  border: 2rpx solid #fa541c;
 }
 
 /* 卡片中部 */

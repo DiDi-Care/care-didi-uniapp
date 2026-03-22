@@ -30,15 +30,15 @@
 
           <!-- 统计卡片 -->
           <view class="stats-cards">
-            <view class="stat-card-mini" @click="activeTab = 'dispatch'">
-              <text class="stat-mini-num indigo">{{ pendingOrders.length }}</text>
+            <view class="stat-card-mini" @click="activeTab = 'dispatch'; dispatchStatusFilter = 'PENDING_ASSIGN'">
+              <text class="stat-mini-num indigo">{{ pendingAssignCount }}</text>
               <text class="stat-mini-label">待派单</text>
             </view>
             <view class="stat-card-mini" @click="activeTab = 'dispatch'">
               <text class="stat-mini-num green">{{ inServiceCount }}</text>
               <text class="stat-mini-label">服务中</text>
             </view>
-            <view class="stat-card-mini" @click="activeTab = 'nurses'">
+            <view class="stat-card-mini" @click="goIdleNurses">
               <text class="stat-mini-num blue">{{ idleNurseCount }}</text>
               <text class="stat-mini-label">空闲护工</text>
             </view>
@@ -212,7 +212,7 @@
                   <view class="nurse-avatar-circle">
                     <text class="nurse-avatar-char">{{ nurse.name ? nurse.name[0] : '护' }}</text>
                   </view>
-                  <view :class="['nurse-status-dot', nurse.status === 'IDLE' ? 'dot-green' : 'dot-orange']"></view>
+                  <view :class="['nurse-status-dot', nurse.canTakeMore ? 'dot-green' : 'dot-orange']"></view>
                 </view>
                 <view class="nurse-select-info">
                   <view class="nurse-name-row">
@@ -229,6 +229,12 @@
                   <view class="nurse-skills-row">
                     <text class="skill-chip" v-for="(skill, i) in parseSkills(nurse.skills).slice(0, 3)" :key="i">{{ skill }}</text>
                   </view>
+                  <view class="nurse-load-row">
+                    <text class="nurse-load-text">已有单数：{{ nurse.activeOrderCount || 0 }}</text>
+                    <text class="nurse-load-dot">·</text>
+                    <text class="nurse-load-text">还能接：{{ nurse.receivableOrderCount || 0 }}</text>
+                  </view>
+
                 </view>
                 <view class="phone-call-btn" @click.stop="makeCall(nurse.phone)">
                   <image class="phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
@@ -870,6 +876,7 @@ const subPageTitle = computed(() => {
 
 // ========== 数据 ==========
 const pendingOrders = ref([])
+const pendingAssignCount = ref(0)
 const allNurses = ref([])
 const filteredNurses = ref([])
 const dbMessages = ref([])
@@ -885,8 +892,18 @@ const qualityInspections = ref([])
 const pendingLogs = ref([])
 
 const statusNameMap = {
-  'PENDING_PAY': '待支付', 'PENDING_ASSIGN': '待派单', 'ASSIGNED': '已派单',
-  'IN_SERVICE': '服务中', 'COMPLETED': '已完成', 'CANCELLED': '已取消', 'REFUNDED': '已退款'
+  'PENDING_PAY': '待支付',
+  'PENDING_ASSIGN': '待派单',
+  'WAITING_NURSE_ACCEPT': '待接单',
+  'PENDING_SERVICE': '待服务',
+  'ASSIGNED': '已派单',
+  'IN_SERVICE': '服务中',
+  'COMPLETED': '已完成',
+  'CANCELLED_USER_UNREFUNDED': '用户取消(待退款)',
+  'CANCELLED_USER_REFUNDED': '用户取消(已退款)',
+  'CANCELLED_NURSE': '护工取消',
+  'CANCELLED': '已取消',
+  'REFUNDED': '已退款'
 }
 
 const MOCK_MESSAGES = [
@@ -952,18 +969,36 @@ const formatOrderDate = (dateStr) => {
 
 const getOrderStatusClass = (status) => {
   const map = {
-    'PENDING_PAY': 'status-yellow', 'PENDING_ASSIGN': 'status-orange',
-    'ASSIGNED': 'status-blue', 'IN_SERVICE': 'status-green',
-    'COMPLETED': 'status-teal', 'CANCELLED': 'status-red', 'REFUNDED': 'status-gray'
+    'PENDING_PAY': 'status-yellow',
+    'PENDING_ASSIGN': 'status-orange',
+    'WAITING_NURSE_ACCEPT': 'status-blue',
+    'PENDING_SERVICE': 'status-indigo',
+    'ASSIGNED': 'status-blue',
+    'IN_SERVICE': 'status-green',
+    'COMPLETED': 'status-teal',
+    'CANCELLED_USER_UNREFUNDED': 'status-red',
+    'CANCELLED_USER_REFUNDED': 'status-purple',
+    'CANCELLED_NURSE': 'status-brown',
+    'CANCELLED': 'status-red',
+    'REFUNDED': 'status-gray'
   }
   return map[status] || 'status-gray'
 }
 
 const getStatusBorderColor = (status) => {
   const map = {
-    'PENDING_PAY': '#fbbf24', 'PENDING_ASSIGN': '#f97316',
-    'ASSIGNED': '#3b82f6', 'IN_SERVICE': '#22c55e',
-    'COMPLETED': '#14b8a6', 'CANCELLED': '#ef4444', 'REFUNDED': '#9ca3af'
+    'PENDING_PAY': '#fbbf24',
+    'PENDING_ASSIGN': '#f97316',
+    'WAITING_NURSE_ACCEPT': '#3b82f6',
+    'PENDING_SERVICE': '#6366f1',
+    'ASSIGNED': '#3b82f6',
+    'IN_SERVICE': '#22c55e',
+    'COMPLETED': '#14b8a6',
+    'CANCELLED_USER_UNREFUNDED': '#ef4444',
+    'CANCELLED_USER_REFUNDED': '#a855f7',
+    'CANCELLED_NURSE': '#a16207',
+    'CANCELLED': '#ef4444',
+    'REFUNDED': '#9ca3af'
   }
   return map[status] || '#e5e7eb'
 }
@@ -993,7 +1028,7 @@ const dispatchStatusFilter = ref('ALL')
 const dispatchTabs = [
   { key: 'ALL', label: '全部' },
   { key: 'PENDING_ASSIGN', label: '待指派' },
-  { key: 'ASSIGNED', label: '已指派' },
+  { key: 'WAITING_NURSE_ACCEPT', label: '待接单' }
 ]
 
 // 派单列表分页状态
@@ -1097,8 +1132,19 @@ const loadPendingOrders = async (query) => {
   try {
     const params = query ? { q: query } : null
     const res = await get(`${API_BASE}/dispatch/pending-orders`, params, { showLoading: false, showError: false })
-    if (Array.isArray(res)) pendingOrders.value = res
-  } catch (e) { console.log('loadPendingOrders fallback:', e) }
+    if (Array.isArray(res)) {
+      pendingOrders.value = res
+      pendingAssignCount.value = res.filter(o => o.status === 'PENDING_ASSIGN').length
+      return
+    }
+
+    // 兼容接口返回异常时，兜底按状态分别拉取数量
+    const pendingAssignRes = await get(`${API_BASE}/orders`, { status: 'PENDING_ASSIGN' }, { showLoading: false, showError: false }).catch(() => [])
+    pendingAssignCount.value = Array.isArray(pendingAssignRes) ? pendingAssignRes.length : 0
+  } catch (e) {
+    pendingAssignCount.value = 0
+    console.log('loadPendingOrders fallback:', e)
+  }
 }
 
 const refreshPendingOrders = () => loadPendingOrders()
@@ -1240,8 +1286,18 @@ const getBarWidth = (value, list) => {
 
 const getStatusColor = (status) => {
   const colors = {
-    'PENDING_PAY': '#faad14', 'PENDING_ASSIGN': '#fa8c16', 'ASSIGNED': '#1890ff',
-    'IN_SERVICE': '#52c41a', 'COMPLETED': '#11998e', 'CANCELLED': '#ff4d4f', 'REFUNDED': '#999'
+    'PENDING_PAY': '#faad14',
+    'PENDING_ASSIGN': '#fa8c16',
+    'WAITING_NURSE_ACCEPT': '#1890ff',
+    'PENDING_SERVICE': '#6366f1',
+    'ASSIGNED': '#1890ff',
+    'IN_SERVICE': '#52c41a',
+    'COMPLETED': '#11998e',
+    'CANCELLED_USER_UNREFUNDED': '#ff4d4f',
+    'CANCELLED_USER_REFUNDED': '#a855f7',
+    'CANCELLED_NURSE': '#a16207',
+    'CANCELLED': '#ff4d4f',
+    'REFUNDED': '#999'
   }
   return colors[status] || '#1890ff'
 }
@@ -1267,6 +1323,13 @@ const handleTabChange = (id) => {
     dispatchView.value = 'ORDER_LIST'
     loadPendingOrders()
   }
+}
+
+const goIdleNurses = () => {
+  activeTab.value = 'nurses'
+  subPage.value = null
+  nurseView.value = 'LIST'
+  setNurseStatusFilter('IDLE')
 }
 
 const setSubPage = (page) => {
@@ -1299,18 +1362,34 @@ const openDispatchModal = async (order) => {
 
 const loadAvailableNurses = async (query) => {
   try {
-    const params = query ? { q: query } : null
+    const params = {}
+    if (query && query.trim()) params.q = query.trim()
+    if (selectedOrder.value?.id) params.orderId = selectedOrder.value.id
+
     const res = await get(`${API_BASE}/dispatch/available-nurses`, params, { showLoading: false, showError: false })
     if (Array.isArray(res)) {
       filteredNurses.value = res.map(n => ({
-        id: n.id, name: n.name, rating: n.rating || 4.8,
-        ordersCompleted: n.completedOrders || 0, status: n.status || 'IDLE',
-        skills: n.skills || [], distance: n.hospitalName || '',
-        phone: n.phone || '', level: n.type || '护工',
-        hospitalName: n.hospitalName || ''
+        id: n.id,
+        name: n.name,
+        rating: n.rating || 4.8,
+        ordersCompleted: n.completedOrders || 0,
+        status: n.status || 'IDLE',
+        skills: n.skills || [],
+        distance: n.hospitalName || '',
+        phone: n.phone || '',
+        level: n.type || '护工',
+        hospitalName: n.hospitalName || '',
+        currentPatients: n.currentPatients || 0,
+        nextLimit: n.nextLimit || 1,
+        remainingSlots: n.remainingSlots || 0,
+        canTakeMore: !!n.canTakeMore,
+        activeOrderCount: n.currentPatients || 0,
+        receivableOrderCount: n.remainingSlots || 0
       }))
     }
-  } catch (e) { filteredNurses.value = allNurses.value }
+  } catch (e) {
+    filteredNurses.value = []
+  }
 }
 
 let nurseSearchTimer = null
@@ -1365,6 +1444,9 @@ const handleConfirmDispatch = async () => {
     dispatchView.value = 'ORDER_LIST'
     selectedOrder.value = null
     selectedNurse.value = null
+    // 派单成功/失败后统一刷新列表，避免页面未刷新导致误判可重复派单
+    await loadDispatchOrders(true)
+    await loadPendingOrders()
   }
 }
 
@@ -1550,26 +1632,35 @@ const handleLogout = () => {
 .status-yellow { background: #fbbf24; }
 .status-orange { background: #f97316; }
 .status-blue { background: #3b82f6; }
+.status-indigo { background: #6366f1; }
 .status-green { background: #22c55e; }
 .status-teal { background: #14b8a6; }
 .status-red { background: #ef4444; }
+.status-purple { background: #a855f7; }
+.status-brown { background: #a16207; }
 .status-gray { background: #9ca3af; }
 .dpi-status-tag { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
 .dpi-status-tag.status-yellow { background: #fef3c7; color: #d97706; }
 .dpi-status-tag.status-orange { background: #ffedd5; color: #ea580c; }
 .dpi-status-tag.status-blue { background: #dbeafe; color: #2563eb; }
+.dpi-status-tag.status-indigo { background: #eef2ff; color: #4338ca; }
 .dpi-status-tag.status-green { background: #dcfce7; color: #16a34a; }
 .dpi-status-tag.status-teal { background: #ccfbf1; color: #0d9488; }
 .dpi-status-tag.status-red { background: #fee2e2; color: #dc2626; }
+.dpi-status-tag.status-purple { background: #f3e8ff; color: #7e22ce; }
+.dpi-status-tag.status-brown { background: #fef3c7; color: #92400e; }
 .dpi-status-tag.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* order-badge 复用 dpi-status-tag 颜色 */
 .order-badge.status-yellow { background: #fef3c7; color: #d97706; }
 .order-badge.status-orange { background: #ffedd5; color: #ea580c; }
 .order-badge.status-blue { background: #dbeafe; color: #2563eb; }
+.order-badge.status-indigo { background: #eef2ff; color: #4338ca; }
 .order-badge.status-green { background: #dcfce7; color: #16a34a; }
 .order-badge.status-teal { background: #ccfbf1; color: #0d9488; }
 .order-badge.status-red { background: #fee2e2; color: #dc2626; }
+.order-badge.status-purple { background: #f3e8ff; color: #7e22ce; }
+.order-badge.status-brown { background: #fef3c7; color: #92400e; }
 .order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* ========== Dispatch Search & Filter ========== */
@@ -1581,8 +1672,8 @@ const handleLogout = () => {
 .dispatch-search-placeholder { color: #bbb; font-size: 26rpx; }
 .dispatch-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
 
-.dispatch-tabs { display: flex; background: #fff; border-radius: 20rpx; padding: 6rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
-.dispatch-tab { flex: 1; text-align: center; padding: 14rpx; font-size: 24rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; }
+.dispatch-tabs { display: flex; flex-wrap: wrap; gap: 8rpx; background: #fff; border-radius: 20rpx; padding: 10rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
+.dispatch-tab { flex: 0 0 calc((100% - 16rpx) / 3); text-align: center; padding: 12rpx 8rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; box-sizing: border-box; }
 .dispatch-tab:first-child { border-radius: 12rpx; }
 .dispatch-tab:last-child { border-radius: 12rpx; }
 .dispatch-tab-active { color: #fff; background: rgb(98, 106, 237); box-shadow: 0 2rpx 8rpx rgba(98,106,237,0.3); font-weight: 600; }
@@ -1640,6 +1731,9 @@ const handleLogout = () => {
 .nurse-meta-text { font-size: 22rpx; color: #6b7280; }
 .nurse-skills-row { display: flex; flex-wrap: wrap; gap: 8rpx; }
 .skill-chip { font-size: 20rpx; background: #f3f4f6; color: #4b5563; padding: 4rpx 12rpx; border-radius: 8rpx; }
+.nurse-load-row { margin-top: 10rpx; display: flex; align-items: center; }
+.nurse-load-text { font-size: 22rpx; color: #6b7280; }
+.nurse-load-dot { margin: 0 10rpx; font-size: 22rpx; color: #c4c9d4; }
 .nurse-select-right { flex-shrink: 0; border-left: 2rpx solid #f3f4f6; padding-left: 16rpx; display: flex; align-items: center; }
 .phone-call-btn { flex-shrink: 0; width: 56rpx; height: 56rpx; border-radius: 50%; border: 2rpx solid #bbf7d0; background: #f0fdf4; display: flex; align-items: center; justify-content: center; margin-right: 12rpx; }
 .phone-icon { width: 30rpx; height: 30rpx; }

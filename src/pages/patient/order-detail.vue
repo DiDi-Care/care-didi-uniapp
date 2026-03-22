@@ -60,7 +60,7 @@
       <view class="btn-home" @click="goHome">返回首页</view>
       <view v-if="order.status === 'PENDING_PAY'" class="btn-primary" @click="payOrder">去支付</view>
       <view v-if="order.status === 'COMPLETED'" class="btn-primary" @click="reviewOrder">评价服务</view>
-      <view v-if="order.status === 'PENDING_PAY' || order.status === 'PENDING_ASSIGN'" class="btn-cancel" @click="cancelOrder">取消订单</view>
+      <view v-if="order.status === 'PENDING_PAY' || order.status === 'PENDING_ASSIGN' || order.status === 'WAITING_NURSE_ACCEPT' || order.status === 'PENDING_SERVICE'" class="btn-cancel" @click="cancelOrder">取消订单</view>
     </view>
   </view>
 
@@ -109,7 +109,11 @@ const cancelOrder = () => {
     success: async (res) => {
       if (res.confirm) {
         try {
-          await patch(`/api/care/orders/${orderId}/status`, { status: 'CANCELLED', reason: '用户主动取消' })
+          await patch(`/api/care/orders/${orderId}/status`, {
+            status: 'CANCELLED_USER_UNREFUNDED',
+            reason: '用户主动取消',
+            cancelledByRole: 'USER'
+          })
           uni.showToast({ title: '订单已取消', icon: 'success' })
           setTimeout(() => loadOrder(), 1500)
         } catch (e) {
@@ -132,10 +136,13 @@ const getStatusText = (status) => {
   const map = {
     PENDING_PAY: '待支付',
     PENDING_ASSIGN: '待派单',
-    ASSIGNED: '已派单',
+    WAITING_NURSE_ACCEPT: '护工待接单',
+    PENDING_SERVICE: '待服务',
     IN_SERVICE: '服务中',
     COMPLETED: '已完成',
-    CANCELLED: '已取消'
+    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
+    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
+    CANCELLED_NURSE: '护工取消'
   }
   return map[status] || status
 }
@@ -152,10 +159,13 @@ const getStatusIcon = (status) => {
   const map = {
     PENDING_PAY: '💳',
     PENDING_ASSIGN: '⏳',
-    ASSIGNED: '✅',
+    WAITING_NURSE_ACCEPT: '🧑‍⚕️',
+    PENDING_SERVICE: '🕒',
     IN_SERVICE: '🏥',
     COMPLETED: '🎉',
-    CANCELLED: '❌'
+    CANCELLED_USER_UNREFUNDED: '❌',
+    CANCELLED_USER_REFUNDED: '💸',
+    CANCELLED_NURSE: '↩️'
   }
   return map[status] || '📋'
 }
