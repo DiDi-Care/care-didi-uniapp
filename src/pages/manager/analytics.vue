@@ -94,6 +94,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { get } from '../../utils/request.js'
+import { getStatusLabel, getStatusBarColor } from '../../utils/order-status.js'
 
 const metrics = ref({})
 const statusDistribution = ref([])
@@ -101,15 +102,7 @@ const nurseRankings = ref([])
 const orderTrends = ref([])
 const deptDistribution = ref([])
 
-const statusNameMap = {
-  'PENDING_PAY': '待支付',
-  'PENDING_ASSIGN': '待派单',
-  'ASSIGNED': '已派单',
-  'IN_SERVICE': '服务中',
-  'COMPLETED': '已完成',
-  'CANCELLED': '已取消',
-  'REFUNDED': '已退款'
-}
+const statusNameMap = new Proxy({}, { get: (_, key) => getStatusLabel(key) })
 
 onMounted(() => {
   loadAllData()
@@ -146,18 +139,7 @@ const getBarWidth = (value) => {
   return Math.round((value / max) * 100)
 }
 
-const getBarColor = (status) => {
-  const colors = {
-    'PENDING_PAY': '#faad14',
-    'PENDING_ASSIGN': '#fa8c16',
-    'ASSIGNED': '#1890ff',
-    'IN_SERVICE': '#52c41a',
-    'COMPLETED': '#11998e',
-    'CANCELLED': '#ff4d4f',
-    'REFUNDED': '#999'
-  }
-  return colors[status] || '#1890ff'
-}
+const getBarColor = (status) => getStatusBarColor(status)
 
 const getTrendHeight = (orders) => {
   const max = Math.max(...orderTrends.value.map(t => t.orders), 1)

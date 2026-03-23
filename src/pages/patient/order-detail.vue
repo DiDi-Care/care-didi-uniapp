@@ -1,7 +1,7 @@
 <template>
   <view class="container" v-if="order">
     <!-- 状态区 -->
-    <view class="status-banner" :class="order.status">
+    <view class="status-banner" :style="bannerStyle">
       <text class="status-icon">{{ getStatusIcon(order.status) }}</text>
       <text class="status-text">{{ getStatusText(order.status) }}</text>
     </view>
@@ -70,9 +70,10 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { get, patch } from '../../utils/request.js'
+import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.js'
 
 const order = ref(null)
 const loadError = ref('')
@@ -132,20 +133,11 @@ const showComingSoon = (label) => {
   uni.showToast({ title: `${label} 功能开发中`, icon: 'none' })
 }
 
-const getStatusText = (status) => {
-  const map = {
-    PENDING_PAY: '待支付',
-    PENDING_ASSIGN: '待派单',
-    WAITING_NURSE_ACCEPT: '护工待接单',
-    PENDING_SERVICE: '待服务',
-    IN_SERVICE: '服务中',
-    COMPLETED: '已完成',
-    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
-    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
-    CANCELLED_NURSE: '护工取消'
-  }
-  return map[status] || status
-}
+const getStatusText = (status) => getStatusLabel(status)
+const bannerStyle = computed(() => {
+  const c = getStatusBorderColor(order.value?.status)
+  return { background: `linear-gradient(135deg, ${c}, ${c}dd)` }
+})
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '—'
@@ -186,9 +178,6 @@ const getStatusIcon = (status) => {
   background: linear-gradient(135deg, #FF6B35, #e85d2a);
 }
 
-.status-banner.COMPLETED { background: linear-gradient(135deg, #52c41a, #389e0d); }
-.status-banner.CANCELLED { background: linear-gradient(135deg, #999, #666); }
-.status-banner.IN_SERVICE { background: linear-gradient(135deg, #1890ff, #096dd9); }
 
 .status-icon {
   font-size: 80rpx;

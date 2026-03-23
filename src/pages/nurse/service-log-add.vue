@@ -201,7 +201,7 @@ async function handleSubmit() {
       content: logContent.value,
       careItems: selectedTasks.value.length > 0 ? selectedTasks.value.join('、') : '日常护理',
       isAbnormal: isAbnormal.value,
-      status: isAbnormal.value ? 'ABNORMAL' : 'PENDING_AUDIT'
+      status: 'PENDING_AUDIT'
     })
     uni.showToast({ title: '提交成功', icon: 'success' })
     setTimeout(() => {

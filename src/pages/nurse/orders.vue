@@ -23,7 +23,7 @@
           <text class="name">{{ item.serviceName || '护理服务' }}</text>
         </view>
         <view class="row-right">
-          <text class="tag" :class="getTagClass(item.status)">{{ getTagText(item.status) }}</text>
+          <text class="tag" :style="getTagStyle(item.status)">{{ getTagText(item.status) }}</text>
           <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
         </view>
       </view>
@@ -45,6 +45,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { onReachBottom } from '@dcloudio/uni-app'
 import { get } from '../../utils/request'
+import { getStatusLabel, getStatusBadgeStyle } from '../../utils/order-status.js'
 import NurseTabbar from './components/NurseTabbar.vue'
 
 const orders = ref([])
@@ -138,19 +139,12 @@ function formatDateTime(v) {
 
 
 function getTagText(s) {
-  if (s === 'WAITING_NURSE_ACCEPT') return '待接单'
-  if (s === 'PENDING_SERVICE') return '待服务'
-  if (s === 'IN_SERVICE' || s === 'ACTIVE') return '服务中'
-  if (s === 'COMPLETED') return '已完成'
-  return s || '-'
+  if (s === 'ACTIVE') return getStatusLabel('IN_SERVICE')
+  return getStatusLabel(s)
 }
-
-function getTagClass(s) {
-  if (s === 'WAITING_NURSE_ACCEPT') return 'tag-waiting'
-  if (s === 'PENDING_SERVICE') return 'tag-pending-service'
-  if (s === 'IN_SERVICE' || s === 'ACTIVE') return 'tag-in-service'
-  if (s === 'COMPLETED') return 'tag-done'
-  return 'tag-default'
+function getTagStyle(s) {
+  if (s === 'ACTIVE') return getStatusBadgeStyle('IN_SERVICE')
+  return getStatusBadgeStyle(s)
 }
 
 function formatLocation(item) {
@@ -189,11 +183,6 @@ function goDetail(item) {
 .name { font-size: 30rpx; font-weight: 700; color: #111827; }
 .tag { padding: 6rpx 12rpx; border-radius: 14rpx; font-size: 20rpx; flex-shrink: 0; }
 .arrow-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; opacity: 0.45; }
-.tag-default { background: #f3f4f6; color: #6b7280; }
-.tag-waiting { background: #e0ecff; color: #1d4ed8; }
-.tag-pending-service { background: #e0ecff; color: #1d4ed8; }
-.tag-in-service { background: rgb(254, 243, 202); color: #b45309; }
-.tag-done { background: #dcfce7; color: #166534; }
 .sub { display: block; margin-top: 10rpx; color: #4b5563; font-size: 23rpx; }
 .order-location { display: block; margin-top: 8rpx; font-size: 22rpx; color: #6b7280; }
 .bottom-row { margin-top: 12rpx; display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; }

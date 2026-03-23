@@ -48,7 +48,7 @@
           <view class="card-top">
             <view class="card-top-left">
               <text class="service-name">{{ order.serviceName || order.packageName || '—' }}</text>
-              <view class="order-status" :class="order.status">{{ getStatusText(order.status) }}</view>
+              <view class="order-status" :style="getStatusStyle(order.status)">{{ getStatusText(order.status) }}</view>
             </view>
           </view>
 
@@ -89,6 +89,7 @@
 import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { get } from '../../utils/request.js'
+import { getStatusLabel, getStatusBadgeStyle } from '../../utils/order-status.js'
 
 const currentTab = ref('all')
 const searchKeyword = ref('')
@@ -165,20 +166,8 @@ const filteredOrders = computed(() => {
   return result
 })
 
-const getStatusText = (status) => {
-  const map = {
-    PENDING_PAY: '待支付',
-    PENDING_ASSIGN: '待分配',
-    WAITING_NURSE_ACCEPT: '护工待接单',
-    PENDING_SERVICE: '待服务',
-    IN_SERVICE: '服务中',
-    COMPLETED: '已完成',
-    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
-    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
-    CANCELLED_NURSE: '护工取消'
-  }
-  return map[status] || status
-}
+const getStatusText = (status) => getStatusLabel(status)
+const getStatusStyle = (status) => getStatusBadgeStyle(status)
 
 const formatDate = (dateStr) => {
   if (!dateStr) return ''
@@ -362,59 +351,6 @@ const goHome = () => {
   flex-shrink: 0;
 }
 
-.order-status.PENDING_PAY {
-  background-color: #fff0eb;
-  color: #FF6B35;
-  border: 2rpx solid #FF6B35;
-}
-
-.order-status.PENDING_ASSIGN {
-  background-color: #fffbe6;
-  color: #faad14;
-  border: 2rpx solid #faad14;
-}
-
-.order-status.WAITING_NURSE_ACCEPT {
-  background-color: #e6f7ff;
-  color: #1890ff;
-  border: 2rpx solid #1890ff;
-}
-
-.order-status.PENDING_SERVICE {
-  background-color: #f0f5ff;
-  color: #2f54eb;
-  border: 2rpx solid #2f54eb;
-}
-
-.order-status.IN_SERVICE {
-  background-color: #e8f8f0;
-  color: #52c41a;
-  border: 2rpx solid #52c41a;
-}
-
-.order-status.COMPLETED {
-  background-color: #f5f5f5;
-  color: #888888;
-  border: 2rpx solid #d9d9d9;
-}
-
-.order-status.CANCELLED_USER_UNREFUNDED {
-  background-color: #fff1f0;
-  color: #ff4d4f;
-  border: 2rpx solid #ff4d4f;
-}
-
-.order-status.CANCELLED_USER_REFUNDED {
-  background-color: #f9f0ff;
-  color: #722ed1;
-  border: 2rpx solid #722ed1;
-}
-
-.order-status.CANCELLED_NURSE {
-  background-color: #fff2e8;
-  color: #fa541c;
-  border: 2rpx solid #fa541c;
-}
 
 /* 卡片中部 */
 .order-info {

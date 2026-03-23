@@ -1,7 +1,7 @@
 <template>
   <view class="container" v-if="order">
     <!-- 状态区 -->
-    <view class="status-banner" :class="statusClass">
+    <view class="status-banner" :style="bannerStyle">
       <text class="status-text status-text-large">{{ getStatusText(order.status) }}</text>
     </view>
 
@@ -116,6 +116,7 @@
 import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { get, post, patch } from '../../utils/request.js'
+import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.js'
 
 const order = ref(null)
 const logs = ref([])
@@ -144,12 +145,9 @@ onShow(() => {
   }
 })
 
-const statusClass = computed(() => {
-  const s = order.value?.status
-  if (s === 'IN_SERVICE') return 'in-service'
-  if (s === 'PENDING_SERVICE') return 'pending-service'
-  if (s === 'COMPLETED') return 'completed'
-  return ''
+const bannerStyle = computed(() => {
+  const c = getStatusBorderColor(order.value?.status)
+  return { background: `linear-gradient(135deg, ${c}, ${c}dd)` }
 })
 
 const loadOrder = async () => {
@@ -257,17 +255,7 @@ const canCompleteService = (item) => {
   return !!item && ['IN_SERVICE', 'ACTIVE'].includes(item.status)
 }
 
-const getStatusText = (status) => {
-  const map = {
-    PENDING_SERVICE: '待服务',
-    IN_SERVICE: '服务中',
-    COMPLETED: '已完成',
-    WAITING_NURSE_ACCEPT: '待接单',
-    PENDING_ASSIGN: '待派单',
-    PENDING_PAY: '待支付'
-  }
-  return map[status] || status || '-'
-}
+const getStatusText = (status) => getStatusLabel(status)
 
 const getStatusIcon = (status) => {
   const map = {
@@ -324,9 +312,6 @@ const getLogHeadTag = (log) => {
   padding: 48rpx 32rpx;
   background: linear-gradient(135deg, #f59e0b, #ea580c);
 }
-.status-banner.in-service { background: linear-gradient(135deg, #f59e0b, #ea580c); }
-.status-banner.pending-service { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
-.status-banner.completed { background: linear-gradient(135deg, #22c55e, #16a34a); }
 
 .status-icon {
   font-size: 80rpx;

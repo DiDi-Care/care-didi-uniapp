@@ -122,7 +122,7 @@
                   <input
                     v-model="dispatchSearchKey"
                     class="dispatch-search-input"
-                    placeholder="搜索服务项 / 医院 / 科室 / 床位 / 姓名"
+                    placeholder="搜索订单号/服务项/姓名/医院/科室/床位/护工"
                     placeholder-class="dispatch-search-placeholder"
                     @input="onDispatchSearch"
                   />
@@ -365,11 +365,16 @@
                 </view>
               </view>
             </view>
-            <view class="section-box">
+            <view class="section-box" v-if="parseSkills(selectedNurseDetail.skills).length > 0">
               <text class="section-label">技能标签</text>
               <view class="skills-wrap">
                 <text class="skill-chip" v-for="(skill, i) in parseSkills(selectedNurseDetail.skills)" :key="i">{{ skill }}</text>
               </view>
+            </view>
+
+            <!-- 拨打电话 -->
+            <view class="section-box" v-if="selectedNurseDetail.phone">
+              <view class="profile-call-btn" @click="callNurse(selectedNurseDetail)">拨打电话</view>
             </view>
 
             <!-- 历史订单服务审查 -->
@@ -852,6 +857,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { get, post, patch } from '../../utils/request.js'
+import { getStatusLabel, getStatusClass, getStatusBorderColor as _getStatusBorderColor, getStatusBarColor } from '../../utils/order-status.js'
 
 const API_BASE = '/api/care'
 
@@ -891,20 +897,7 @@ const complaints = ref([])
 const qualityInspections = ref([])
 const pendingLogs = ref([])
 
-const statusNameMap = {
-  'PENDING_PAY': '待支付',
-  'PENDING_ASSIGN': '待派单',
-  'WAITING_NURSE_ACCEPT': '待接单',
-  'PENDING_SERVICE': '待服务',
-  'ASSIGNED': '已派单',
-  'IN_SERVICE': '服务中',
-  'COMPLETED': '已完成',
-  'CANCELLED_USER_UNREFUNDED': '用户取消(待退款)',
-  'CANCELLED_USER_REFUNDED': '用户取消(已退款)',
-  'CANCELLED_NURSE': '护工取消',
-  'CANCELLED': '已取消',
-  'REFUNDED': '已退款'
-}
+const statusNameMap = new Proxy({}, { get: (_, key) => getStatusLabel(key) })
 
 const MOCK_MESSAGES = [
   { id: 'M1', title: '系统通知', content: '春节期间排班调整通知', time: '10:30', read: false, type: 'SYSTEM' },
@@ -967,41 +960,8 @@ const formatOrderDate = (dateStr) => {
   return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const getOrderStatusClass = (status) => {
-  const map = {
-    'PENDING_PAY': 'status-yellow',
-    'PENDING_ASSIGN': 'status-orange',
-    'WAITING_NURSE_ACCEPT': 'status-blue',
-    'PENDING_SERVICE': 'status-indigo',
-    'ASSIGNED': 'status-blue',
-    'IN_SERVICE': 'status-green',
-    'COMPLETED': 'status-teal',
-    'CANCELLED_USER_UNREFUNDED': 'status-red',
-    'CANCELLED_USER_REFUNDED': 'status-purple',
-    'CANCELLED_NURSE': 'status-brown',
-    'CANCELLED': 'status-red',
-    'REFUNDED': 'status-gray'
-  }
-  return map[status] || 'status-gray'
-}
-
-const getStatusBorderColor = (status) => {
-  const map = {
-    'PENDING_PAY': '#fbbf24',
-    'PENDING_ASSIGN': '#f97316',
-    'WAITING_NURSE_ACCEPT': '#3b82f6',
-    'PENDING_SERVICE': '#6366f1',
-    'ASSIGNED': '#3b82f6',
-    'IN_SERVICE': '#22c55e',
-    'COMPLETED': '#14b8a6',
-    'CANCELLED_USER_UNREFUNDED': '#ef4444',
-    'CANCELLED_USER_REFUNDED': '#a855f7',
-    'CANCELLED_NURSE': '#a16207',
-    'CANCELLED': '#ef4444',
-    'REFUNDED': '#9ca3af'
-  }
-  return map[status] || '#e5e7eb'
-}
+const getOrderStatusClass = getStatusClass
+const getStatusBorderColor = _getStatusBorderColor
 
 // 扫码 / 生成二维码
 const handleScanQr = () => {
@@ -1025,10 +985,14 @@ const nurseSearchQuery = ref('')
 // 派单搜索 & 筛选
 const dispatchSearchKey = ref('')
 const dispatchStatusFilter = ref('ALL')
+const MANAGER_ORDER_STATUSES = 'PENDING_ASSIGN,WAITING_NURSE_ACCEPT,IN_SERVICE,COMPLETED,CANCELLED_USER_UNREFUNDED,CANCELLED_USER_REFUNDED,CANCELLED_NURSE'
 const dispatchTabs = [
   { key: 'ALL', label: '全部' },
   { key: 'PENDING_ASSIGN', label: '待指派' },
-  { key: 'WAITING_NURSE_ACCEPT', label: '待接单' }
+  { key: 'WAITING_NURSE_ACCEPT', label: '待接单' },
+  { key: 'IN_SERVICE', label: '服务中' },
+  { key: 'COMPLETED', label: '已完成' },
+  { key: 'CANCELLED_USER_UNREFUNDED,CANCELLED_USER_REFUNDED,CANCELLED_NURSE', label: '订单取消' }
 ]
 
 // 派单列表分页状态
@@ -1054,7 +1018,8 @@ const loadDispatchOrders = async (reset = true) => {
       page: dispatchPage.value,
       pageSize: DISPATCH_PAGE_SIZE,
     }
-    if (dispatchStatusFilter.value !== 'ALL') params.status = dispatchStatusFilter.value
+    if (dispatchStatusFilter.value !== 'ALL') params.statuses = dispatchStatusFilter.value
+    else params.statuses = MANAGER_ORDER_STATUSES
     if (dispatchSearchKey.value.trim()) params.q = dispatchSearchKey.value.trim()
 
     const res = await get(`${API_BASE}/orders`, params, { showLoading: false, showError: false })
@@ -1285,21 +1250,7 @@ const getBarWidth = (value, list) => {
 }
 
 const getStatusColor = (status) => {
-  const colors = {
-    'PENDING_PAY': '#faad14',
-    'PENDING_ASSIGN': '#fa8c16',
-    'WAITING_NURSE_ACCEPT': '#1890ff',
-    'PENDING_SERVICE': '#6366f1',
-    'ASSIGNED': '#1890ff',
-    'IN_SERVICE': '#52c41a',
-    'COMPLETED': '#11998e',
-    'CANCELLED_USER_UNREFUNDED': '#ff4d4f',
-    'CANCELLED_USER_REFUNDED': '#a855f7',
-    'CANCELLED_NURSE': '#a16207',
-    'CANCELLED': '#ff4d4f',
-    'REFUNDED': '#999'
-  }
-  return colors[status] || '#1890ff'
+  return getStatusBarColor(status)
 }
 
 const getTrendHeight = (orders, list) => {
@@ -1811,6 +1762,7 @@ const handleLogout = () => {
 .profile-stat-num.red { color: #ef4444; }
 .profile-stat-label { font-size: 22rpx; color: #9ca3af; }
 .skills-wrap { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.profile-call-btn { height: 78rpx; border-radius: 14rpx; text-align: center; line-height: 78rpx; font-size: 26rpx; font-weight: 600; background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; box-shadow: 0 10rpx 24rpx rgba(79, 70, 229, 0.28); }
 
 .history-order-list { display: flex; flex-direction: column; gap: 0; }
 .history-order-item { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 0; border-bottom: 2rpx solid #f3f4f6; }

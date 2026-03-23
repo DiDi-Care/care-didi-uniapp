@@ -191,7 +191,8 @@
     {
       "path": "pages/qc/index",
       "style": {
-        "navigationBarTitleText": "质检经理工作台"
+        "navigationBarTitleText": "质检经理工作台",
+        "navigationStyle": "custom"
       }
     }
   ],

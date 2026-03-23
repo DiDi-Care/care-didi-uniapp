@@ -83,7 +83,7 @@
             <text class="order-location">{{ formatLocation(item) }}</text>
           </view>
           <view class="order-row-right">
-            <text class="status-tag waiting">待接单</text>
+            <text class="status-tag" :style="getStatusBadgeStyle('WAITING_NURSE_ACCEPT')">{{ getStatusLabel('WAITING_NURSE_ACCEPT') }}</text>
             <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
           </view>
         </view>
@@ -121,8 +121,8 @@
             <text class="order-location">{{ formatLocation(item) }}</text>
           </view>
           <view class="order-row-right">
-            <text :class="['status-tag', item.status === 'IN_SERVICE' ? 'status-tag-in-service' : 'status-tag-pending-service']">
-              {{ item.status === 'PENDING_SERVICE' ? '待服务' : '服务中' }}
+            <text class="status-tag" :style="getStatusBadgeStyle(item.status)">
+              {{ getStatusLabel(item.status) }}
             </text>
             <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
           </view>
@@ -181,6 +181,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { get, post, patch } from '../../utils/request'
+import { getStatusLabel, getStatusBadgeStyle } from '../../utils/order-status.js'
 import NurseTabbar from './components/NurseTabbar.vue'
 
 const nurseName = ref('李阿姨')
@@ -432,10 +433,6 @@ function formatPatientMeta(item) {
 .arrow-icon { width: 28rpx; height: 28rpx; opacity: 0.5; }
 .order-name { font-size: 30rpx; font-weight: 700; color: #111827; }
 .status-tag { font-size: 20rpx; padding: 6rpx 14rpx; border-radius: 16rpx; }
-.status-tag.waiting { background: #e0ecff; color: #1d4ed8; }
-.status-tag-pending-service { background: #e0ecff; color: #1d4ed8; }
-.status-tag-in-service { background: rgb(254, 243, 202); color: #b45309; }
-.status-tag-completed { background: #dcfce7; color: #166534; }
 .order-sub { display: block; margin-top: 8rpx; font-size: 24rpx; color: #4b5563; }
 .order-location { display: block; margin-top: 8rpx; font-size: 22rpx; color: #6b7280; }
 .order-footer { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #f3f4f6; display: flex; justify-content: space-between; align-items: flex-start; gap: 12rpx; }

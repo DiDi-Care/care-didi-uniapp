@@ -24,7 +24,7 @@
         <view class="order-card" v-for="order in filteredOrders" :key="order.id">
           <view class="order-header">
             <text class="order-no">{{ order.orderNo || '---' }}</text>
-            <text :class="['status-tag', getStatusTagClass(order.status)]">
+            <text class="status-tag" :style="getStatusTagStyle(order.status)">
               {{ getStatusText(order.status) }}
             </text>
           </view>
@@ -77,6 +77,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { get } from '../../utils/request.js'
+import { getStatusLabel, getStatusBadgeStyle } from '../../utils/order-status.js'
 
 const orders = ref([])
 const statusFilter = ref('WAITING_NURSE_ACCEPT')
@@ -145,26 +146,8 @@ const setFilter = (status) => {
   statusFilter.value = status
 }
 
-const getStatusText = (status) => {
-  const map = {
-    WAITING_NURSE_ACCEPT: '待接单',
-    PENDING_SERVICE: '待服务',
-    IN_SERVICE: '服务中',
-    CANCELLED_USER_UNREFUNDED: '用户取消(待退款)',
-    CANCELLED_USER_REFUNDED: '用户取消(已退款)',
-    CANCELLED_NURSE: '护工取消'
-  }
-  return map[status] || status || '未知状态'
-}
-
-const getStatusTagClass = (status) => {
-  if (status === 'WAITING_NURSE_ACCEPT') return 'assigned'
-  if (status === 'PENDING_SERVICE') return 'pending-service'
-  if (status === 'IN_SERVICE') return 'in-service'
-  if (status === 'CANCELLED_USER_UNREFUNDED' || status === 'CANCELLED_NURSE') return 'cancelled'
-  if (status === 'CANCELLED_USER_REFUNDED') return 'cancelled-refunded'
-  return 'in-service'
-}
+const getStatusText = (status) => getStatusLabel(status)
+const getStatusTagStyle = (status) => getStatusBadgeStyle(status)
 
 const callNurse = (order) => {
   uni.makePhoneCall({
@@ -225,11 +208,6 @@ const formatDateTime = (dateStr) => {
   font-size: 22rpx; padding: 4rpx 16rpx;
   border-radius: 20rpx;
 }
-.status-tag.assigned { background: #e6f7ff; color: #1890ff; }
-.status-tag.pending-service { background: #f0f5ff; color: #2f54eb; }
-.status-tag.in-service { background: #f6ffed; color: #52c41a; }
-.status-tag.cancelled { background: #fff1f0; color: #ff4d4f; }
-.status-tag.cancelled-refunded { background: #f9f0ff; color: #722ed1; }
 
 /* Body */
 .order-body { margin-bottom: 16rpx; }
