@@ -3,11 +3,13 @@
     <!-- 筛选栏 -->
     <view class="filter-bar">
       <view class="status-tabs">
-        <text :class="['tab', statusFilter === 'WAITING_NURSE_ACCEPT' && 'active']" @click="setFilter('WAITING_NURSE_ACCEPT')">待接单</text>
-        <text :class="['tab', statusFilter === 'PENDING_SERVICE' && 'active']" @click="setFilter('PENDING_SERVICE')">待服务</text>
-        <text :class="['tab', statusFilter === 'IN_SERVICE' && 'active']" @click="setFilter('IN_SERVICE')">服务中</text>
-        <text :class="['tab', statusFilter === 'CANCELLED' && 'active']" @click="setFilter('CANCELLED')">已取消</text>
-        <text :class="['tab', statusFilter === 'ALL' && 'active']" @click="setFilter('ALL')">全部</text>
+        <text :class="['tab tab-pinned', statusFilter === 'ALL' && 'active']" @click="setFilter('ALL')">全部</text>
+        <view class="tabs-scroll">
+          <text :class="['tab', statusFilter === 'WAITING_NURSE_ACCEPT' && 'active']" @click="setFilter('WAITING_NURSE_ACCEPT')">待接单</text>
+          <text :class="['tab', statusFilter === 'PENDING_SERVICE' && 'active']" @click="setFilter('PENDING_SERVICE')">待服务</text>
+          <text :class="['tab', statusFilter === 'IN_SERVICE' && 'active']" @click="setFilter('IN_SERVICE')">服务中</text>
+          <text :class="['tab', statusFilter === 'CANCELLED' && 'active']" @click="setFilter('CANCELLED')">已取消</text>
+        </view>
       </view>
     </view>
 
@@ -177,14 +179,19 @@ const formatDateTime = (dateStr) => {
   background: #fff;
   border-bottom: 2rpx solid #f0f0f0;
 }
-.status-tabs { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.status-tabs { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 8rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
+.tab-pinned { flex-shrink: 0; margin-right: 4rpx; }
+.tabs-scroll { flex: 1; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-scroll > .tab { flex: 0 0 33.33%; min-width: 0; }
 .tab {
-  font-size: 24rpx; padding: 10rpx 24rpx;
-  border-radius: 30rpx; background: #f5f7fa;
-  color: #666;
+  text-align: center; padding: 14rpx 16rpx; font-size: 24rpx; font-weight: 500;
+  border-radius: 12rpx; background: transparent; color: #6b7280;
+  white-space: nowrap; box-sizing: border-box; transition: all .2s;
 }
+.tab:active { opacity: .7; }
 .tab.active {
-  background: #11998e; color: #fff;
+  background: #11998e; color: #fff; box-shadow: 0 2rpx 8rpx rgba(17, 153, 142, 0.3); font-weight: 600;
 }
 
 /* Scroll */

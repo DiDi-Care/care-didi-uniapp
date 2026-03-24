@@ -3,7 +3,7 @@
     <!-- 搜索栏 -->
     <view class="search-bar">
       <view class="search-wrap">
-        <text class="search-icon">🔍</text>
+        <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
         <input
           v-model="searchKeyword"
           placeholder="搜索护工姓名或技能"
@@ -167,8 +167,11 @@ const getStatusText = (status) => {
   height: 72rpx;
 }
 
-.search-icon {
-  font-size: 28rpx;
+.search-icon-img {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+  opacity: 0.45;
   margin-right: 12rpx;
 }
 

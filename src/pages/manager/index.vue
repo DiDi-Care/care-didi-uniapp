@@ -34,7 +34,7 @@
               <text class="stat-mini-num indigo">{{ pendingAssignCount }}</text>
               <text class="stat-mini-label">待派单</text>
             </view>
-            <view class="stat-card-mini" @click="activeTab = 'dispatch'">
+            <view class="stat-card-mini" @click="activeTab = 'dispatch'; dispatchStatusFilter = 'IN_SERVICE'">
               <text class="stat-mini-num green">{{ inServiceCount }}</text>
               <text class="stat-mini-label">服务中</text>
             </view>
@@ -64,38 +64,46 @@
                 :key="order.id"
                 class="dpi-card"
                 :style="{ borderLeftColor: getStatusBorderColor(order.status) }"
+                @click="openOrderDetail(order)"
               >
-                <!-- 顶部：服务项 + 状态标签 -->
-                <view class="dpi-card-top">
-                  <text class="dpi-service-name">{{ order.serviceName || '护理服务' }}</text>
-                  <text :class="['dpi-status-tag', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || order.status }}</text>
-                </view>
-                <!-- 中部：患者 + 服务时间段 -->
-                <view class="dpi-card-mid">
-                  <view class="dpi-patient-row">
-                    <image class="dpi-icon-img" src="/static/manager/order-patient.png" mode="aspectFit" />
-                    <text class="dpi-patient">{{ order.patientName || '患者' }}{{ order.patientGender ? ' · ' + order.patientGender : '' }}{{ order.patientAge ? ' · ' + order.patientAge + '岁' : '' }}</text>
+                <view class="card-body">
+                  <view class="card-content">
+                    <view class="dpi-card-top">
+                      <text class="dpi-service-name">{{ order.serviceName || '护理服务' }}</text>
+                      <text :class="['dpi-status-tag', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || order.status }}</text>
+                    </view>
+                    <view class="dpi-card-mid">
+                      <view class="dpi-patient-row">
+                        <image class="dpi-icon-img" src="/static/manager/order-patient.png" mode="aspectFit" />
+                        <text class="dpi-patient">{{ order.patientName || '患者' }}{{ order.patientGender ? ' · ' + order.patientGender : '' }}{{ order.patientAge ? ' · ' + order.patientAge + '岁' : '' }}</text>
+                      </view>
+                    </view>
+                    <view class="dpi-card-notes" v-if="order.patientCondition || order.notes">
+                      <image class="dpi-icon-img" src="/static/manager/order-notes.png" mode="aspectFit" />
+                      <text class="dpi-notes-text">{{ order.patientCondition || order.notes }}</text>
+                    </view>
+                    <view class="dpi-card-time">
+                      <image class="dpi-icon-img" src="/static/manager/order-date.png" mode="aspectFit" />
+                      <text class="dpi-time-text">{{ formatOrderDate(order.startDate) }}</text>
+                      <text class="dpi-time-sep"> ~ </text>
+                      <text class="dpi-time-text">{{ formatOrderDate(order.endDate) }}</text>
+                    </view>
+                    <view class="dpi-card-bot">
+                      <image class="dpi-icon-img" src="/static/manager/order-location.png" mode="aspectFit" />
+                      <text class="dpi-hospital">{{ order.hospitalName || order.hospital || '未知医院' }}{{ order.departmentName ? ' · ' + order.departmentName : '' }}{{ order.bedNumber ? ' · ' + order.bedNumber + '床' : '' }}</text>
+                    </view>
+                    <view class="order-card-footer">
+                      <view>
+                        <text class="footer-label">订单金额</text>
+                        <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
+                      </view>
+                      <view class="dispatch-btn" @click.stop="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
+                        <text class="dispatch-btn-text">指派护工</text>
+                      </view>
+                    </view>
                   </view>
-                </view>
-                <view class="dpi-card-time">
-                  <image class="dpi-icon-img" src="/static/manager/order-date.png" mode="aspectFit" />
-                  <text class="dpi-time-text">{{ formatOrderDate(order.startDate) }}</text>
-                  <text class="dpi-time-sep"> ~ </text>
-                  <text class="dpi-time-text">{{ formatOrderDate(order.endDate) }}</text>
-                </view>
-                <!-- 底部：医院科室床号 -->
-                <view class="dpi-card-bot">
-                  <image class="dpi-icon-img" src="/static/manager/order-location.png" mode="aspectFit" />
-                  <text class="dpi-hospital">{{ order.hospitalName || order.hospital || '未知医院' }}{{ order.departmentName ? ' · ' + order.departmentName : '' }}{{ order.bedNumber ? ' · ' + order.bedNumber + '床' : '' }}</text>
-                </view>
-                <!-- 金额 + 指派按钮 -->
-                <view class="order-card-footer">
-                  <view>
-                    <text class="footer-label">订单金额</text>
-                    <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
-                  </view>
-                  <view class="dispatch-btn" @click="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
-                    <text class="dispatch-btn-text">指派护工</text>
+                  <view class="card-arrow-col">
+                    <image class="card-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
                   </view>
                 </view>
               </view>
@@ -118,7 +126,7 @@
             <view class="dispatch-filter-box">
               <view class="dispatch-search-bar">
                 <view class="dispatch-search-wrap">
-                  <text class="dispatch-search-icon">🔍</text>
+                  <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
                   <input
                     v-model="dispatchSearchKey"
                     class="dispatch-search-input"
@@ -130,13 +138,10 @@
                 </view>
               </view>
               <view class="dispatch-tabs">
-                <view
-                  v-for="tab in dispatchTabs"
-                  :key="tab.key"
-                  class="dispatch-tab"
-                  :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }"
-                  @click="dispatchStatusFilter = tab.key"
-                >{{ tab.label }}</view>
+                <view class="dispatch-tab dispatch-tab-pinned" :class="{ 'dispatch-tab-active': dispatchStatusFilter === 'ALL' }" @click="dispatchStatusFilter = 'ALL'">全部</view>
+                <view class="dispatch-tabs-scroll">
+                  <view v-for="tab in dispatchTabs.slice(1)" :key="tab.key" class="dispatch-tab" :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }" @click="dispatchStatusFilter = tab.key">{{ tab.label }}</view>
+                </view>
               </view>
             </view>
 
@@ -150,36 +155,43 @@
                 <text class="empty-icon-big">📋</text>
                 <text class="empty-label">暂无{{ dispatchStatusFilter === 'ALL' ? '' : dispatchTabs.find(t=>t.key===dispatchStatusFilter)?.label }}订单</text>
               </view>
-              <view v-for="order in filteredDispatchOrders" :key="order.id" class="order-card" :style="{ borderLeftColor: getStatusBorderColor(order.status) }">
-                <view class="order-card-top">
-                  <text class="order-card-title">{{ order.serviceName || '护理服务' }}</text>
-                  <text :class="['order-badge', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || '待指派' }}</text>
-                </view>
-                <view class="order-detail-rows">
-                  <view class="detail-row">
-                    <image class="detail-icon-img" src="/static/manager/order-patient.png" mode="aspectFit" />
-                    <text class="detail-text">{{ order.patientName || '未知' }}{{ order.patientGender ? ' · ' + order.patientGender : '' }}{{ order.patientAge ? ' · ' + order.patientAge + '岁' : '' }}</text>
+              <view v-for="order in filteredDispatchOrders" :key="order.id" class="order-card" :style="{ borderLeftColor: getStatusBorderColor(order.status) }" @click="openOrderDetail(order)">
+                <view class="card-body">
+                  <view class="card-content">
+                    <view class="order-card-top">
+                      <text class="order-card-title">{{ order.serviceName || '护理服务' }}</text>
+                      <text :class="['order-badge', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || '待指派' }}</text>
+                    </view>
+                    <view class="order-detail-rows">
+                      <view class="detail-row">
+                        <image class="detail-icon-img" src="/static/manager/order-patient.png" mode="aspectFit" />
+                        <text class="detail-text">{{ order.patientName || '未知' }}{{ order.patientGender ? ' · ' + order.patientGender : '' }}{{ order.patientAge ? ' · ' + order.patientAge + '岁' : '' }}</text>
+                      </view>
+                      <view class="detail-row" v-if="order.patientCondition || order.notes">
+                        <image class="detail-icon-img" src="/static/manager/order-notes.png" mode="aspectFit" />
+                        <text class="detail-text condition-text">{{ order.patientCondition || order.notes }}</text>
+                      </view>
+                      <view class="detail-row" v-if="order.startDate">
+                        <image class="detail-icon-img" src="/static/manager/order-date.png" mode="aspectFit" />
+                        <text class="detail-text-secondary">{{ formatOrderDate(order.startDate) }} ~ {{ formatOrderDate(order.endDate) }}</text>
+                      </view>
+                      <view class="detail-row">
+                        <image class="detail-icon-img" src="/static/manager/order-location.png" mode="aspectFit" />
+                        <text class="detail-text-muted">{{ order.hospitalName || order.hospital || '' }}{{ order.departmentName || order.department ? ' · ' + (order.departmentName || order.department) : '' }}{{ order.bedNumber ? ' · ' + order.bedNumber + '床' : '' }}</text>
+                      </view>
+                    </view>
+                    <view class="order-card-footer">
+                      <view>
+                        <text class="footer-label">订单金额</text>
+                        <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
+                      </view>
+                      <view class="dispatch-btn" @click.stop="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
+                        <text class="dispatch-btn-text">指派护工</text>
+                      </view>
+                    </view>
                   </view>
-                  <view class="detail-row" v-if="order.patientCondition || order.notes">
-                    <image class="detail-icon-img" src="/static/manager/order-notes.png" mode="aspectFit" />
-                    <text class="detail-text condition-text">{{ order.patientCondition || order.notes }}</text>
-                  </view>
-                  <view class="detail-row" v-if="order.startDate">
-                    <image class="detail-icon-img" src="/static/manager/order-date.png" mode="aspectFit" />
-                    <text class="detail-text-secondary">{{ formatOrderDate(order.startDate) }} ~ {{ formatOrderDate(order.endDate) }}</text>
-                  </view>
-                  <view class="detail-row">
-                    <image class="detail-icon-img" src="/static/manager/order-location.png" mode="aspectFit" />
-                    <text class="detail-text-muted">{{ order.hospitalName || order.hospital || '' }}{{ order.departmentName || order.department ? ' · ' + (order.departmentName || order.department) : '' }}{{ order.bedNumber ? ' · ' + order.bedNumber + '床' : '' }}</text>
-                  </view>
-                </view>
-                <view class="order-card-footer">
-                  <view>
-                    <text class="footer-label">订单金额</text>
-                    <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
-                  </view>
-                  <view class="dispatch-btn" @click="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
-                    <text class="dispatch-btn-text">指派护工</text>
+                  <view class="card-arrow-col">
+                    <image class="card-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
                   </view>
                 </view>
               </view>
@@ -202,7 +214,7 @@
             </view>
             <view class="search-box">
               <view class="search-input-wrap">
-                <text class="search-icon-s">🔍</text>
+                <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
                 <input class="search-input" v-model="nurseSearchQuery" placeholder="搜索姓名 / 技能" @input="handleNurseSearch" />
               </view>
             </view>
@@ -328,6 +340,154 @@
             </view>
           </view>
         </template>
+
+        <!-- 订单详情 -->
+        <template v-if="dispatchView === 'ORDER_DETAIL' && detailOrder">
+          <view class="tab-page">
+            <view class="sticky-header">
+              <view class="back-btn" @click="goBackFromDetail"><text class="back-arrow">←</text></view>
+              <text class="sticky-title">订单详情</text>
+            </view>
+            <scroll-view scroll-y class="detail-scroll" :show-scrollbar="false">
+              <view class="detail-box">
+                <view class="detail-box-head">
+                  <text class="detail-box-title">订单信息</text>
+                  <text class="detail-box-no">{{ detailOrder.orderNo || detailOrder.id }}</text>
+                </view>
+                <view class="mgr-detail-grid">
+                  <text class="mgr-meta">姓名：{{ detailOrder.patientName || '-' }}</text>
+                  <text class="mgr-meta">性别：{{ detailOrder.patientGender || '-' }}</text>
+                  <text class="mgr-meta">年龄：{{ detailOrder.patientAge || '-' }}</text>
+                  <text class="mgr-meta">医院：{{ detailOrder.hospitalName || detailOrder.hospital || '-' }}</text>
+                  <text class="mgr-meta">科室：{{ detailOrder.departmentName || detailOrder.department || '-' }}</text>
+                  <text class="mgr-meta">床位：{{ detailOrder.bedNumber ? detailOrder.bedNumber + '床' : '-' }}</text>
+                  <text class="mgr-meta">服务：{{ detailOrder.serviceName || '护理服务' }}</text>
+                  <text class="mgr-meta">服务天数：{{ detailOrder.days ? detailOrder.days + '天' : '-' }}</text>
+                  <text v-if="detailOrder.startDate" class="mgr-meta mgr-meta-full">服务开始时间：{{ formatOrderDate(detailOrder.startDate) }}</text>
+                  <text v-if="detailOrder.endDate" class="mgr-meta mgr-meta-full">服务结束时间：{{ formatOrderDate(detailOrder.endDate) }}</text>
+                  <view v-if="detailOrder.patientCondition || detailOrder.notes || detailOrder.managerNotes || detailOrder.dispatchRequirements" class="mgr-meta-full mgr-condition-inline">
+                    <view v-if="detailOrder.patientCondition" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">患者病况</text>
+                      <text class="mgr-condition-text">{{ detailOrder.patientCondition }}</text>
+                    </view>
+                    <view v-if="detailOrder.notes" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">下单备注</text>
+                      <text class="mgr-condition-text">{{ detailOrder.notes }}</text>
+                    </view>
+                    <view v-if="detailOrder.managerNotes || detailOrder.dispatchRequirements" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">指派备注</text>
+                      <text class="mgr-condition-text">{{ detailOrder.managerNotes || detailOrder.dispatchRequirements }}</text>
+                    </view>
+                  </view>
+                </view>
+                <view v-if="detailOrder.nurseName" class="mgr-nurse-card" @click="goNurseFromDetail(detailOrder)">
+                  <view class="mgr-nurse-body">
+                    <text class="mgr-nurse-name">{{ detailOrder.nurseName }}</text>
+                    <view class="mgr-nurse-phone" @click.stop="makeCall(detailOrder.nursePhone)">
+                      <image class="mgr-nurse-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                      <text class="mgr-nurse-phone-text">{{ detailOrder.nursePhone || '暂无电话' }}</text>
+                    </view>
+                  </view>
+                  <image class="mgr-nurse-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+                </view>
+                <view v-if="detailOrder.status === 'PENDING_ASSIGN'" class="detail-dispatch-row">
+                  <view class="dispatch-btn" @click.stop="openDispatchModal(detailOrder)">
+                    <text class="dispatch-btn-text">指派护工</text>
+                  </view>
+                </view>
+              </view>
+
+              <view class="detail-box">
+                <view class="detail-box-head">
+                  <text class="detail-box-title">护理日志</text>
+                  <text class="mgr-meta">共 {{ detailOrderLogs.length }} 条</text>
+                </view>
+                <view v-if="detailOrderLogsLoading" class="empty-msg"><text class="empty-msg-text">加载中...</text></view>
+                <view v-else-if="detailOrderLogs.length === 0" class="empty-msg"><text class="empty-msg-text">暂无护理日志</text></view>
+                <view v-for="log in detailOrderLogs" :key="log.id" class="mgr-log-box" :class="log.isAbnormal ? 'mgr-log-abnormal' : ''" @click="openLogDetail(log)">
+                  <view class="mgr-log-head">
+                    <text class="mgr-log-time">{{ formatLogTime(log.serviceTime) }}</text>
+                    <text :class="['mgr-log-tag', log.status === 'REJECTED' ? 'mgr-log-tag-red' : log.status === 'APPROVED' ? 'mgr-log-tag-green' : '']">{{ logStatusName(log.status) }}</text>
+                  </view>
+                  <text class="mgr-log-content">{{ log.content || '暂无内容' }}</text>
+                  <view class="mgr-log-foot">
+                    <text class="mgr-log-care">{{ log.careItems || '日常护理' }}{{ log.nurseName ? ' · ' + log.nurseName : '' }}</text>
+                    <text class="mgr-log-go">查看详情 ></text>
+                  </view>
+                </view>
+              </view>
+            </scroll-view>
+          </view>
+        </template>
+
+        <!-- 服务日志详情 -->
+        <template v-if="dispatchView === 'LOG_DETAIL' && detailLog">
+          <view class="tab-page">
+            <view class="sticky-header">
+              <view class="back-btn" @click="dispatchView = 'ORDER_DETAIL'"><text class="back-arrow">←</text></view>
+              <text class="sticky-title">服务日志详情</text>
+            </view>
+            <scroll-view scroll-y class="detail-scroll" :show-scrollbar="false">
+              <view class="detail-box">
+                <view class="detail-box-head">
+                  <text class="detail-box-title">订单信息</text>
+                  <text class="detail-box-no">{{ detailLog.orderNo || '-' }}</text>
+                </view>
+                <view class="mgr-detail-grid">
+                  <text class="mgr-meta">姓名：{{ detailLog.patientName || '-' }}</text>
+                  <text class="mgr-meta">性别：{{ detailLog.patientGender || '-' }}</text>
+                  <text class="mgr-meta">年龄：{{ detailLog.patientAge || '-' }}</text>
+                  <text class="mgr-meta">医院：{{ detailLog.hospitalName || '-' }}</text>
+                  <text class="mgr-meta">科室：{{ detailLog.departmentName || '-' }}</text>
+                  <text class="mgr-meta">床位：{{ detailLog.bedNumber ? detailLog.bedNumber + '床' : '-' }}</text>
+                  <text class="mgr-meta">服务：{{ detailLog.serviceName || '护理服务' }}</text>
+                  <text class="mgr-meta">服务天数：{{ detailLog.days ? detailLog.days + '天' : '-' }}</text>
+                  <text v-if="detailLog.startDate" class="mgr-meta mgr-meta-full">服务开始时间：{{ formatOrderDate(detailLog.startDate) }}</text>
+                  <text v-if="detailLog.endDate" class="mgr-meta mgr-meta-full">服务结束时间：{{ formatOrderDate(detailLog.endDate) }}</text>
+                  <view v-if="detailLog.patientCondition || detailLog.orderNotes || detailLog.dispatchRemark" class="mgr-meta-full mgr-condition-inline">
+                    <view v-if="detailLog.patientCondition" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">患者病况</text>
+                      <text class="mgr-condition-text">{{ detailLog.patientCondition }}</text>
+                    </view>
+                    <view v-if="detailLog.orderNotes" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">下单备注</text>
+                      <text class="mgr-condition-text">{{ detailLog.orderNotes }}</text>
+                    </view>
+                    <view v-if="detailLog.dispatchRemark" class="mgr-condition-item">
+                      <text class="mgr-condition-tag">指派备注</text>
+                      <text class="mgr-condition-text">{{ detailLog.dispatchRemark }}</text>
+                    </view>
+                  </view>
+                </view>
+                <view v-if="detailLog.nurseName" class="mgr-nurse-card">
+                  <view class="mgr-nurse-body">
+                    <text class="mgr-nurse-name">{{ detailLog.nurseName }}</text>
+                    <view class="mgr-nurse-phone" @click.stop="makeCall(detailLog.nursePhone)">
+                      <image class="mgr-nurse-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                      <text class="mgr-nurse-phone-text">{{ detailLog.nursePhone || '暂无电话' }}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+
+              <view class="detail-box">
+                <view class="detail-box-head">
+                  <text class="detail-box-title">护理日志</text>
+                </view>
+                <view class="mgr-log-box" :class="detailLog.isAbnormal ? 'mgr-log-abnormal' : ''">
+                  <view class="mgr-log-head">
+                    <text class="mgr-log-time">{{ formatLogTime(detailLog.serviceTime) }}</text>
+                    <view style="display:flex;gap:8rpx;">
+                      <text :class="['mgr-log-tag', detailLog.status === 'REJECTED' ? 'mgr-log-tag-red' : detailLog.status === 'APPROVED' ? 'mgr-log-tag-green' : '']">{{ logStatusName(detailLog.status) }}</text>
+                      <text :class="['mgr-log-tag', detailLog.isAbnormal ? 'mgr-log-tag-red' : '']">{{ detailLog.careItems || '日常护理' }}</text>
+                    </view>
+                  </view>
+                  <text class="mgr-log-content" style="-webkit-line-clamp:unset;">{{ detailLog.content || '暂无内容' }}</text>
+                </view>
+              </view>
+            </scroll-view>
+          </view>
+        </template>
       </template>
 
       <!-- ========== TAB: 护工管理 ========== -->
@@ -411,7 +571,7 @@
             </view>
             <view class="nurse-filter-box">
               <view class="search-input-wrap">
-                <text class="search-icon-s">🔍</text>
+                <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
                 <input class="search-input" v-model="nurseListQuery" placeholder="搜索护工姓名/标签" placeholder-class="dispatch-search-placeholder" @input="handleNurseListSearch" />
               </view>
               <view class="filter-tabs">
@@ -882,7 +1042,6 @@ const subPageTitle = computed(() => {
 
 // ========== 数据 ==========
 const pendingOrders = ref([])
-const pendingAssignCount = ref(0)
 const allNurses = ref([])
 const filteredNurses = ref([])
 const dbMessages = ref([])
@@ -914,43 +1073,14 @@ const displayMessages = computed(() => {
 })
 
 const idleNurseCount = computed(() => allNurses.value.filter(n => n.status === 'IDLE').length)
-const inServiceCount = computed(() => allNurses.value.filter(n => n.status === 'BUSY' || n.status === 'IN_SERVICE').length)
+const inServiceCount = computed(() => dashboardMetrics.value.inServiceOrders ?? allNurses.value.filter(n => n.status === 'BUSY' || n.status === 'IN_SERVICE').length)
 const satisfactionRate = computed(() => dashboardMetrics.value.satisfactionRate || 98)
 
-// 本月订单数
-const monthlyOrderList = ref([])
-const monthlyOrderCount = computed(() => {
-  // 优先从 dashboardMetrics 取
-  if (dashboardMetrics.value.monthlyOrders != null) return dashboardMetrics.value.monthlyOrders
-  // 否则从本地列表过滤
-  const now = new Date()
-  return monthlyOrderList.value.filter(o => {
-    const d = new Date(o.createdAt || o.createTime || o.date || 0)
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
-  }).length
-})
+const pendingAssignCount = computed(() => dashboardMetrics.value.pendingOrders ?? 0)
+
+const monthlyOrderCount = computed(() => dashboardMetrics.value.monthlyOrders ?? 0)
 
 // 最近4条订单（后端分页，不限状态）
-const recentOrders = ref([])
-const loadRecentOrders = async () => {
-  try {
-    const res = await get(`${API_BASE}/orders`, { page: 1, pageSize: 4 }, { showLoading: false, showError: false })
-    if (res && Array.isArray(res.records)) recentOrders.value = res.records
-    else if (Array.isArray(res)) recentOrders.value = res.slice(0, 4)
-  } catch (e) {}
-}
-
-// 本月订单列表（用于统计本月订单数）
-const loadMonthlyOrders = async () => {
-  try {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const res = await get(`${API_BASE}/orders`, { page: 1, pageSize: 200, month: `${year}-${month}` }, { showLoading: false, showError: false })
-    if (res && Array.isArray(res.records)) monthlyOrderList.value = res.records
-    else if (Array.isArray(res)) monthlyOrderList.value = res
-  } catch (e) {}
-}
 
 const formatOrderDate = (dateStr) => {
   if (!dateStr) return '--'
@@ -980,6 +1110,11 @@ const handleGenQr = () => {
 const dispatchView = ref('ORDER_LIST')
 const selectedOrder = ref(null)
 const selectedNurse = ref(null)
+const detailOrder = ref(null)
+const detailLog = ref(null)
+const detailOrderLogs = ref([])
+const detailOrderLogsLoading = ref(false)
+const detailPreviousView = ref('ORDER_LIST')
 const nurseSearchQuery = ref('')
 
 // 派单搜索 & 筛选
@@ -1081,9 +1216,7 @@ const loadAllData = async () => {
     fetchManagerNurses(),
     loadMessages(),
     loadFinanceOverview(),
-    loadDashboardMetrics(),
-    loadRecentOrders(),
-    loadMonthlyOrders()
+    loadDashboardMetrics()
   ])
 }
 
@@ -1095,20 +1228,13 @@ const refreshData = () => {
 // ========== API 调用 ==========
 const loadPendingOrders = async (query) => {
   try {
-    const params = query ? { q: query } : null
-    const res = await get(`${API_BASE}/dispatch/pending-orders`, params, { showLoading: false, showError: false })
-    if (Array.isArray(res)) {
-      pendingOrders.value = res
-      pendingAssignCount.value = res.filter(o => o.status === 'PENDING_ASSIGN').length
-      return
-    }
-
-    // 兼容接口返回异常时，兜底按状态分别拉取数量
-    const pendingAssignRes = await get(`${API_BASE}/orders`, { status: 'PENDING_ASSIGN' }, { showLoading: false, showError: false }).catch(() => [])
-    pendingAssignCount.value = Array.isArray(pendingAssignRes) ? pendingAssignRes.length : 0
+    const params = { statuses: 'PENDING_ASSIGN', page: 1, pageSize: 4 }
+    if (query) params.q = query
+    const res = await get(`${API_BASE}/orders`, params, { showLoading: false, showError: false })
+    const records = res?.records || (Array.isArray(res) ? res : [])
+    pendingOrders.value = records
   } catch (e) {
-    pendingAssignCount.value = 0
-    console.log('loadPendingOrders fallback:', e)
+    pendingOrders.value = []
   }
 }
 
@@ -1399,9 +1525,7 @@ const handleConfirmDispatch = async () => {
     dispatchView.value = 'ORDER_LIST'
     selectedOrder.value = null
     selectedNurse.value = null
-    // 派单成功/失败后统一刷新列表，避免页面未刷新导致误判可重复派单
-    await loadDispatchOrders(true)
-    await loadPendingOrders()
+    await Promise.all([loadDispatchOrders(true), loadPendingOrders(), loadDashboardMetrics()])
   }
 }
 
@@ -1437,6 +1561,92 @@ const loadNurseHistoryOrders = async (nurseId) => {
 const callNurse = (nurse) => {
   if (nurse.phone) {
     uni.makePhoneCall({ phoneNumber: nurse.phone, fail: () => uni.showToast({ title: nurse.phone, icon: 'none' }) })
+  }
+}
+
+// ========== 订单详情 / 日志详情 ==========
+const formatLogTime = (dateStr) => {
+  if (!dateStr) return '--'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return '--'
+  const pad = (n) => n.toString().padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const logStatusName = (s) => {
+  const m = { PENDING_AUDIT: '待审核', APPROVED: '已通过', REJECTED: '已驳回', PENDING: '待审核' }
+  return m[s] || s || '待审核'
+}
+
+const mapLogItem = (l) => {
+  const order = l.order || {}
+  return {
+    ...l,
+    nurseName: l.nurseName || order.nurseName || '',
+    nursePhone: l.nursePhone || order.nursePhone || '',
+    patientName: l.patientName || order.patientName || '',
+    patientGender: l.patientGender || order.patientGender || '',
+    patientAge: l.patientAge || order.patientAge || '',
+    hospitalName: l.hospitalName || order.hospitalName || order.hospital || '',
+    departmentName: l.departmentName || order.departmentName || order.department || '',
+    bedNumber: l.bedNumber || order.bedNumber || '',
+    serviceName: l.serviceName || order.serviceName || '',
+    days: l.days || order.days || '',
+    startDate: l.startDate || order.startDate || '',
+    endDate: l.endDate || order.endDate || '',
+    orderNo: l.orderNo || order.orderNo || '',
+    patientCondition: l.patientCondition || order.patientCondition || '',
+    orderNotes: l.orderNotes || order.notes || '',
+    dispatchRemark: l.dispatchRemark || order.dispatchRequirements || order.managerNotes || '',
+    serviceTime: l.serviceDate || l.createdAt || '',
+    status: l.auditStatus || l.status || 'PENDING_AUDIT',
+    isAbnormal: Boolean(l.isAbnormal),
+    careItems: Array.isArray(l.careItems) ? l.careItems.join(',') : (l.careItems || ''),
+    content: l.content || '',
+  }
+}
+
+const openOrderDetail = (order) => {
+  detailOrder.value = order
+  detailOrderLogs.value = []
+  detailPreviousView.value = activeTab.value === 'dispatch' ? dispatchView.value : 'HOME'
+  activeTab.value = 'dispatch'
+  dispatchView.value = 'ORDER_DETAIL'
+  loadDetailOrderLogs(order)
+}
+
+const loadDetailOrderLogs = async (order) => {
+  detailOrderLogsLoading.value = true
+  try {
+    const params = { orderId: order.id, pageSize: 50 }
+    const res = await get(`${API_BASE}/logs`, params, { showLoading: false, showError: false })
+    const records = Array.isArray(res) ? res : (Array.isArray(res?.records) ? res.records : [])
+    detailOrderLogs.value = records.map(mapLogItem)
+  } catch (e) {
+    detailOrderLogs.value = []
+  }
+  detailOrderLogsLoading.value = false
+}
+
+const openLogDetail = (log) => {
+  detailLog.value = log
+  dispatchView.value = 'LOG_DETAIL'
+}
+
+const goBackFromDetail = () => {
+  if (detailPreviousView.value === 'HOME') {
+    activeTab.value = 'home'
+    dispatchView.value = 'ORDER_LIST'
+  } else {
+    dispatchView.value = detailPreviousView.value || 'ORDER_LIST'
+  }
+}
+
+const goNurseFromDetail = (order) => {
+  if (!order.nurseId) return
+  const nurse = allNurses.value.find(n => n.id === order.nurseId)
+  if (nurse) {
+    openNurseProfile(nurse)
   }
 }
 
@@ -1570,6 +1780,8 @@ const handleLogout = () => {
 .dpi-icon-img { width: 28rpx; height: 28rpx; flex-shrink: 0; }
 .dpi-patient { font-size: 24rpx; color: #374151; }
 .dpi-time { font-size: 22rpx; color: #6b7280; }
+.dpi-card-notes { display: flex; align-items: flex-start; gap: 8rpx; margin-bottom: 10rpx; }
+.dpi-notes-text { font-size: 22rpx; color: #6b7280; line-height: 1.4; flex: 1; }
 .dpi-card-time { display: flex; align-items: center; margin-bottom: 10rpx; gap: 6rpx; }
 .dpi-time-text { font-size: 22rpx; color: #6b7280; }
 .dpi-time-sep { font-size: 22rpx; color: #9ca3af; }
@@ -1622,15 +1834,18 @@ const handleLogout = () => {
 .dispatch-search-bar { background: transparent; padding: 0; }
 .dispatch-search-wrap { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .dispatch-filter-box { padding: 20rpx 28rpx; display: flex; flex-direction: column; gap: 24rpx; }
-.dispatch-search-icon { font-size: 28rpx; flex-shrink: 0; }
+.search-icon-img { width: 32rpx; height: 32rpx; flex-shrink: 0; opacity: 0.45; }
 .dispatch-search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 .dispatch-search-placeholder { color: #bbb; font-size: 26rpx; }
 .dispatch-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
 
-.dispatch-tabs { display: flex; flex-wrap: wrap; gap: 8rpx; background: #fff; border-radius: 20rpx; padding: 10rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
-.dispatch-tab { flex: 0 0 calc((100% - 16rpx) / 3); text-align: center; padding: 12rpx 8rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; box-sizing: border-box; }
-.dispatch-tab:first-child { border-radius: 12rpx; }
-.dispatch-tab:last-child { border-radius: 12rpx; }
+.dispatch-tabs { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 8rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
+.dispatch-tab-pinned { flex-shrink: 0; margin-right: 4rpx; }
+.dispatch-tabs-scroll { flex: 1; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.dispatch-tabs-scroll::-webkit-scrollbar { display: none; }
+.dispatch-tabs-scroll > .dispatch-tab { flex: 0 0 33.33%; min-width: 0; }
+.dispatch-tab { text-align: center; padding: 12rpx 16rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; white-space: nowrap; box-sizing: border-box; transition: all .2s; }
+.dispatch-tab:active { opacity: .7; }
 .dispatch-tab-active { color: #fff; background: rgb(98, 106, 237); box-shadow: 0 2rpx 8rpx rgba(98,106,237,0.3); font-weight: 600; }
 
 /* ========== Dispatch - Order Card ========== */
@@ -1641,7 +1856,7 @@ const handleLogout = () => {
 .order-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; }
 .order-badge { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
 .order-card-title { font-size: 30rpx; font-weight: 600; color: #1f2937; flex: 1; margin-right: 16rpx; }
-.order-detail-rows { display: flex; flex-direction: column; gap: 14rpx; margin-bottom: 22rpx; }
+.order-detail-rows { display: flex; flex-direction: column; gap: 14rpx; }
 .detail-row { display: flex; align-items: center; gap: 12rpx; }
 .detail-icon { font-size: 26rpx; flex-shrink: 0; }
 .detail-icon-img { width: 30rpx; height: 30rpx; flex-shrink: 0; }
@@ -1650,10 +1865,47 @@ const handleLogout = () => {
 .detail-text-muted { font-size: 22rpx; color: #9ca3af; flex: 1; }
 .condition-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b7280; }
 .order-card-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 20rpx; border-top: 2rpx solid #f3f4f6; }
+.card-body { display: flex; align-items: stretch; }
+.card-content { flex: 1; min-width: 0; }
+.card-arrow-col { display: flex; align-items: center; padding-left: 8rpx; flex-shrink: 0; }
+.card-arrow { width: 24rpx; height: 24rpx; opacity: 0.25; }
 .footer-label { font-size: 22rpx; color: #9ca3af; display: block; margin-bottom: 4rpx; }
 .footer-price { font-size: 34rpx; font-weight: bold; color: #f97316; }
 .dispatch-btn { background: #4f46e5; padding: 16rpx 40rpx; border-radius: 14rpx; box-shadow: 0 4rpx 12rpx rgba(79,70,229,0.3); }
 .dispatch-btn-text { font-size: 26rpx; font-weight: bold; color: #fff; }
+
+/* ========== Order/Log Detail ========== */
+.detail-scroll { height: calc(100vh - 100rpx); padding: 0 24rpx 40rpx; box-sizing: border-box; }
+.detail-box { background: #fff; border-radius: 20rpx; padding: 28rpx 24rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); margin-bottom: 24rpx; }
+.detail-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20rpx; }
+.detail-box-title { font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.detail-box-no { font-size: 22rpx; color: #9ca3af; font-weight: 500; }
+.mgr-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rpx 12rpx; background: rgba(235, 243, 255, 0.6); padding: 20rpx 24rpx; border-radius: 12rpx; }
+.mgr-meta { font-size: 24rpx; color: #4b5563; line-height: 1.8; }
+.mgr-meta-full { grid-column: 1 / -1; }
+.mgr-condition-inline { display: flex; flex-direction: column; gap: 8rpx; margin-top: 8rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(0,0,0,0.05); }
+.mgr-condition-item { display: flex; align-items: flex-start; gap: 12rpx; }
+.mgr-condition-tag { font-size: 20rpx; background: #eef2ff; color: #4338ca; padding: 2rpx 14rpx; border-radius: 6rpx; flex-shrink: 0; line-height: 1.8; }
+.mgr-condition-text { font-size: 24rpx; color: #4b5563; line-height: 1.6; flex: 1; }
+.mgr-nurse-card { display: flex; align-items: center; margin-top: 16rpx; padding: 20rpx 24rpx; background: rgba(255, 248, 238, 0.8); border-radius: 12rpx; }
+.mgr-nurse-body { flex: 1; display: flex; align-items: center; justify-content: space-between; }
+.mgr-nurse-name { font-size: 28rpx; font-weight: 600; color: #1f2937; }
+.mgr-nurse-phone { display: flex; align-items: center; gap: 8rpx; }
+.mgr-nurse-phone-icon { width: 28rpx; height: 28rpx; }
+.mgr-nurse-phone-text { font-size: 24rpx; color: #4f46e5; }
+.mgr-nurse-arrow { width: 24rpx; height: 24rpx; opacity: 0.3; margin-left: 12rpx; }
+.detail-dispatch-row { margin-top: 20rpx; display: flex; justify-content: flex-end; }
+.mgr-log-box { background: #f0f4ff; border-radius: 12rpx; padding: 16rpx 18rpx 16rpx 22rpx; margin-bottom: 16rpx; border: 1rpx solid #dbeafe; border-left: 6rpx solid #4f46e5; }
+.mgr-log-abnormal { background: #fff5f5; border-color: #fecdd3; border-left-color: #ef4444; }
+.mgr-log-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8rpx; }
+.mgr-log-time { font-size: 24rpx; font-weight: 600; color: #374151; }
+.mgr-log-tag { font-size: 20rpx; padding: 2rpx 14rpx; border-radius: 6rpx; background: #f3f4f6; color: #6b7280; }
+.mgr-log-tag-green { background: #dcfce7; color: #16a34a; }
+.mgr-log-tag-red { background: #fee2e2; color: #dc2626; }
+.mgr-log-content { font-size: 24rpx; color: #4b5563; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mgr-log-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(0,0,0,0.05); }
+.mgr-log-care { font-size: 22rpx; color: #6b7280; }
+.mgr-log-go { font-size: 22rpx; color: #4f46e5; font-weight: 500; }
 
 /* ========== Empty Center ========== */
 .empty-center { text-align: center; padding: 160rpx 40rpx; }
@@ -1663,7 +1915,6 @@ const handleLogout = () => {
 /* ========== Search Box ========== */
 .search-box { padding: 20rpx 24rpx; background: #f9fafb; border-bottom: 2rpx solid #f3f4f6; }
 .search-input-wrap { display: flex; align-items: center; gap: 12rpx; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
-.search-icon-s { font-size: 26rpx; }
 .search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 
 /* ========== Nurse Select List ========== */

@@ -48,7 +48,7 @@
       <!-- 搜索/筛选 -->
       <view class="filter-bar">
         <view class="search-wrap">
-          <text class="search-icon">🔍</text>
+          <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
           <input class="filter-input" v-model="searchKey" placeholder="搜索护工姓名" @input="filterNurses" />
         </view>
         <view class="status-tabs">
@@ -258,7 +258,7 @@ const doAssign = async () => {
   background: #fff; border-radius: 40rpx;
   padding: 14rpx 24rpx; margin-bottom: 16rpx;
 }
-.search-icon { font-size: 26rpx; }
+.search-icon-img { width: 32rpx; height: 32rpx; flex-shrink: 0; opacity: 0.45; }
 .filter-input { flex: 1; font-size: 26rpx; }
 .status-tabs { display: flex; gap: 16rpx; }
 .tab {

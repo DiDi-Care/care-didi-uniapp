@@ -140,7 +140,7 @@
         <template v-if="activeTab === 'nurses'">
           <view class="nurse-filter-box">
             <view class="nurse-search-wrap">
-              <text class="nurse-search-icon">🔍</text>
+              <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
               <input class="nurse-search-input" v-model="nurseSearchKey" placeholder="搜索护工姓名/标签" placeholder-class="nurse-search-placeholder" />
               <text v-if="nurseSearchKey" class="nurse-search-clear" @click="nurseSearchKey = ''">✕</text>
             </view>
@@ -311,7 +311,7 @@
             <view class="order-filter-box">
               <view class="order-search-bar">
                 <view class="order-search-wrap">
-                  <text class="order-search-icon">🔍</text>
+                  <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
                   <input v-model="orderSearchKey" class="order-search-input" placeholder="搜索订单号/服务项/姓名/医院" placeholder-class="order-search-placeholder" @input="onOrderSearch" />
                   <text v-if="orderSearchKey" class="order-search-clear" @click="orderSearchKey = ''; onOrderSearch()">✕</text>
                 </view>
@@ -1420,7 +1420,7 @@ const logout = () => {
 .order-filter-box { padding: 12rpx 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
 .order-search-bar { background: transparent; padding: 0; }
 .order-search-wrap { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
-.order-search-icon { font-size: 28rpx; flex-shrink: 0; }
+.search-icon-img { width: 32rpx; height: 32rpx; flex-shrink: 0; opacity: 0.45; }
 .order-search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 .order-search-placeholder { color: #bbb; font-size: 26rpx; }
 .order-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
@@ -1432,7 +1432,6 @@ const logout = () => {
 /* ========== Nurse Filter & List ========== */
 .nurse-filter-box { padding: 12rpx 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
 .nurse-search-wrap { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 0 24rpx; height: 72rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
-.nurse-search-icon { font-size: 28rpx; flex-shrink: 0; }
 .nurse-search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 .nurse-search-placeholder { color: #bbb; font-size: 26rpx; }
 .nurse-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }

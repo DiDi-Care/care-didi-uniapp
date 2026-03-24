@@ -3,7 +3,7 @@
     <!-- 搜索栏 -->
     <view class="search-bar">
       <view class="search-input-wrap">
-        <text class="search-icon">🔍</text>
+        <image class="search-icon-img" src="/static/images/icon-search.png" mode="aspectFit" />
         <input
           class="search-input"
           v-model="searchKey"
@@ -149,7 +149,7 @@ const formatDateTime = (dateStr) => {
   background: #f5f7fa; border-radius: 40rpx;
   padding: 16rpx 24rpx;
 }
-.search-icon { font-size: 28rpx; }
+.search-icon-img { width: 32rpx; height: 32rpx; flex-shrink: 0; opacity: 0.45; }
 .search-input { flex: 1; font-size: 28rpx; }
 
 /* Scroll */
