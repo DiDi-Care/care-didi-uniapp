@@ -111,7 +111,7 @@ const navigateByRole = (role) => {
     'INSPECTOR': '/pages/qc/index',       // 质检员端
     'QC': '/pages/qc/index',             // 兼容旧值
     'MANAGER': '/pages/manager/index',    // 项目经理端
-    'ADMIN': '/pages/index/index'         // 管理员
+    'ADMIN': '/pages/admin/index'          // 管理员
   }
 
   const targetPage = roleRouteMap[role] || '/pages/index/index'
