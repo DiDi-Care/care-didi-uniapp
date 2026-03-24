@@ -38,6 +38,7 @@
         <view class="quick-item" @click="go('/pages/nurse/service-log')">
           <view class="quick-icon-wrap icon-log-bg">
             <image class="quick-icon" src="/static/nurse/icon-log.svg" mode="aspectFit" />
+            <view v-if="logBadgeCount > 0" class="badge">{{ logBadgeCount > 99 ? '99+' : logBadgeCount }}</view>
           </view>
           <text class="quick-text">护理日志</text>
         </view>
@@ -180,6 +181,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { get, post, patch } from '../../utils/request'
 import { getStatusLabel, getStatusBadgeStyle } from '../../utils/order-status.js'
 import NurseTabbar from './components/NurseTabbar.vue'
@@ -192,6 +194,7 @@ const monthIncome = ref('0.00')
 const orders = ref([])
 const loading = ref(true)
 const handlingOrderId = ref('')
+const logBadgeCount = ref(0)
 
 const waitingAcceptOrders = computed(() => orders.value.filter(i => i.status === 'WAITING_NURSE_ACCEPT'))
 const activeOrders = computed(() => orders.value.filter(i => ['PENDING_SERVICE', 'IN_SERVICE'].includes(i.status)))
@@ -211,8 +214,12 @@ onMounted(async () => {
     } catch (e) {}
   }
   await loadOrders()
-  await loadNurseStats()
+  await Promise.all([loadNurseStats(), loadLogBadge()])
   loading.value = false
+})
+
+onShow(() => {
+  loadLogBadge()
 })
 
 async function loadOrders() {
@@ -228,6 +235,25 @@ async function loadNurseStats() {
   serviceHours.value = Number(stats.serviceHours || 0)
   todayIncome.value = Number(stats.todayIncome || 0).toFixed(2)
   monthIncome.value = Number(stats.monthIncome || 0).toFixed(2)
+}
+
+async function loadLogBadge() {
+  try {
+    const res = await get('/api/care/nurse/log-stats', {}, { showLoading: false, showError: false })
+    const rejectedTotal = Number(res?.rejectedCount || 0)
+    const approvedTotal = Number(res?.approvedCount || 0)
+    const pendingTasks = Number(res?.pendingTasksTotal || 0)
+    let readCounts = { REJECTED: 0, APPROVED: 0 }
+    try {
+      const raw = uni.getStorageSync('nurse_log_read_counts')
+      if (raw) readCounts = JSON.parse(raw)
+    } catch (e) {}
+    const unreadRejected = Math.max(0, rejectedTotal - (readCounts.REJECTED || 0))
+    const unreadApproved = Math.max(0, approvedTotal - (readCounts.APPROVED || 0))
+    logBadgeCount.value = unreadRejected + unreadApproved + pendingTasks
+  } catch (e) {
+    logBadgeCount.value = 0
+  }
 }
 
 async function handleAccept(item) {
@@ -407,12 +433,30 @@ function formatPatientMeta(item) {
 .quick-item { display: flex; flex-direction: column; align-items: center; padding: 10rpx 6rpx; border-radius: 16rpx; transition: transform 0.16s ease, background-color 0.16s ease; }
 .quick-item:active { transform: scale(0.96); background: #f9fafb; }
 .quick-icon-wrap {
+  position: relative;
   width: 80rpx;
   height: 80rpx;
   border-radius: 24rpx;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.badge {
+  position: absolute;
+  top: -10rpx;
+  right: -14rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  line-height: 32rpx;
+  padding: 0 8rpx;
+  border-radius: 32rpx;
+  background: #ef4444;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 4rpx 12rpx rgba(239, 68, 68, 0.4);
+  z-index: 10;
 }
 .icon-log-bg { background: #eff6ff; }
 .icon-schedule-bg { background: #ecfdf5; }

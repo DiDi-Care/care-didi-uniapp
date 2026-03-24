@@ -376,6 +376,43 @@
                 <textarea v-model="taskText" class="ta" placeholder="例如：夜间增加一次翻身拍背，重点监测生命体征" />
                 <view class="btn wide" @click="submitTask">下发任务并通知护工</view>
               </view>
+              <!-- 整改记录列表 -->
+              <view v-if="logTasks.length > 0" class="rectification-list">
+                <view class="rectification-collapse-header" @click="logTasksExpanded = !logTasksExpanded">
+                  <view class="rectification-title-row">
+                    <text class="box-title" style="margin-bottom:0;">整改记录</text>
+                    <text class="collapse-arrow" :class="{ 'collapse-arrow-up': logTasksExpanded }">›</text>
+                  </view>
+                  <view class="rectification-count-row">
+                    <view class="rectification-count-chip pending">待处理 {{ logTasks.filter(t => t.status !== 'COMPLETED').length }}</view>
+                    <view class="rectification-count-chip done">已完成 {{ logTasks.filter(t => t.status === 'COMPLETED').length }}</view>
+                  </view>
+                </view>
+                <view v-if="logTasksExpanded">
+                  <view v-for="(task, idx) in logTasks" :key="task.id" :class="['rectification-item', task.status === 'COMPLETED' ? 'rectification-item-done' : '']">
+                    <view class="rectification-header">
+                      <text class="rectification-index">#{{ logTasks.length - idx }}</text>
+                      <text class="rectification-time">{{ formatDateTime(task.createdAt) }}</text>
+                    </view>
+                    <text class="rectification-content">{{ task.content }}</text>
+                    <view class="rectification-status-row">
+                      <view class="rectification-tag-group">
+                        <text :class="['rectification-tag', task.viewedAt ? 'rectification-tag-viewed' : 'rectification-tag-unviewed']">{{ task.viewedAt ? '已查看' : '未查看' }}</text>
+                        <text :class="['rectification-tag', task.status === 'COMPLETED' ? 'rectification-tag-done' : 'rectification-tag-pending']">{{ task.status === 'COMPLETED' ? '已完成' : '未完成' }}</text>
+                      </view>
+                      <text v-if="task.viewedAt" class="rectification-viewed-time">查看于 {{ formatDateTime(task.viewedAt) }}</text>
+                    </view>
+                    <view v-if="task.nurseReply" class="rectification-reply">
+                      <text class="rectification-reply-label">护工回复：</text>
+                      <text class="rectification-reply-text">{{ task.nurseReply }}</text>
+                    </view>
+                    <text v-if="task.completedAt" class="rectification-completed-time">完成于 {{ formatDateTime(task.completedAt) }}</text>
+                  </view>
+                </view>
+              </view>
+              <view v-else-if="logTasksLoading" class="rectification-loading">
+                <text class="rectification-loading-text">加载中...</text>
+              </view>
             </view>
             <view class="btn-row" v-if="['PENDING_AUDIT','PENDING'].includes(selectedLog.status)">
               <view class="btn reject" :class="{ disabled: auditSubmitting }" @click="audit(selectedLog, 'REJECTED')">{{ auditSubmitting ? '处理中...' : '驳回' }}</view>
@@ -937,6 +974,9 @@ const trainings = ref([])
 const handovers = ref([])
 const taskText = ref('')
 const taskExpanded = ref(false)
+const logTasks = ref([])
+const logTasksLoading = ref(false)
+const logTasksExpanded = ref(false)
 const auditSubmitting = ref(false)
 const selectedLog = ref(null)
 const selectedOrder = ref(null)
@@ -1095,7 +1135,8 @@ const mapLogItem = (l) => {
   }
   return {
     id: l.id,
-    orderNo: l.order?.orderNo || l.orderNo || l.orderId || '',
+    orderId: l.orderId || '',
+    orderNo: l.order?.orderNo || l.orderNo || '',
     patientName: l.order?.patientName || l.patientName || '未知患者',
     patientGender: l.order?.patientGender || l.patientGender || l.order?.gender || l.gender || '',
     patientAge,
@@ -1292,6 +1333,7 @@ const openLogDetail = (log) => {
   selectedLog.value = log
   detailTitle.value = '服务日志详情'
   currentView.value = 'logDetail'
+  loadLogTasks(log.id)
 }
 const openOrderDetail = (order) => {
   selectedOrder.value = order
@@ -1409,10 +1451,26 @@ const audit = async (item, status) => {
 const submitTask = async () => {
   if (!taskText.value.trim() || !selectedLog.value) return
   try {
-    await post(`${API_BASE}/inspector/tasks`, { orderId: selectedLog.value.orderNo, nurseId: selectedLog.value.nurseId, taskDescription: taskText.value.trim() }, { showLoading: false, showError: false })
+    await post(`${API_BASE}/inspector/tasks`, {
+      orderId: selectedLog.value.orderId,
+      serviceLogId: selectedLog.value.id,
+      nurseId: selectedLog.value.nurseId,
+      taskDescription: taskText.value.trim()
+    }, { showLoading: false, showError: false })
     uni.showToast({ title: '已下发任务', icon: 'none' })
     taskText.value = ''
+    loadLogTasks(selectedLog.value.id)
   } catch (e) { uni.showToast({ title: '下发失败', icon: 'none' }) }
+}
+
+const loadLogTasks = async (logId) => {
+  if (!logId) return
+  logTasksLoading.value = true
+  try {
+    const res = await get(`${API_BASE}/inspector/tasks`, { serviceLogId: logId }, { showLoading: false, showError: false })
+    logTasks.value = Array.isArray(res) ? res : []
+  } catch (e) { logTasks.value = [] }
+  logTasksLoading.value = false
 }
 
 const TAB_ACTIVE_COLOR = '#3b82f6'
@@ -1734,6 +1792,36 @@ const logout = () => {
 .collapse-arrow { font-size: 36rpx; color: #9ca3af; font-weight: bold; transform: rotate(90deg); transition: transform 0.2s; }
 .collapse-arrow-up { transform: rotate(-90deg); }
 .collapse-body { margin-top: 16rpx; }
+
+/* ========== Rectification List ========== */
+.rectification-list { margin-top: 24rpx; padding-top: 20rpx; border-top: 2rpx solid #f1f5f9; }
+.rectification-collapse-header { display: flex; flex-direction: column; gap: 12rpx; }
+.rectification-title-row { display: flex; justify-content: space-between; align-items: center; }
+.rectification-count-row { display: flex; gap: 12rpx; }
+.rectification-count-chip { font-size: 22rpx; font-weight: 600; padding: 6rpx 16rpx; border-radius: 10rpx; }
+.rectification-count-chip.pending { background: #fef2f2; color: #dc2626; }
+.rectification-count-chip.done { background: #f0fdf4; color: #16a34a; }
+.rectification-item { padding: 20rpx; margin-top: 16rpx; background: #f8fafc; border-radius: 14rpx; border: 2rpx solid #f1f5f9; border-left: 6rpx solid #3b82f6; }
+.rectification-item-done { background: #f0fdf4; border-color: #dcfce7; border-left-color: #22c55e; opacity: 0.85; }
+.rectification-item:last-child { margin-bottom: 0; }
+.rectification-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10rpx; }
+.rectification-index { font-size: 22rpx; font-weight: 700; color: #3b82f6; }
+.rectification-time { font-size: 22rpx; color: #94a3b8; }
+.rectification-content { display: block; font-size: 26rpx; color: #1e293b; line-height: 1.65; margin-bottom: 14rpx; }
+.rectification-status-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8rpx; }
+.rectification-tag-group { display: flex; gap: 10rpx; }
+.rectification-tag { font-size: 20rpx; padding: 4rpx 14rpx; border-radius: 999rpx; font-weight: 500; }
+.rectification-tag-viewed { background: #dbeafe; color: #2563eb; }
+.rectification-tag-unviewed { background: #fef3c7; color: #d97706; }
+.rectification-tag-done { background: #dcfce7; color: #16a34a; }
+.rectification-tag-pending { background: #fee2e2; color: #dc2626; }
+.rectification-viewed-time { font-size: 20rpx; color: #94a3b8; }
+.rectification-reply { margin-top: 12rpx; padding: 14rpx 16rpx; background: #eff6ff; border-radius: 10rpx; }
+.rectification-reply-label { font-size: 22rpx; color: #6b7280; font-weight: 500; }
+.rectification-reply-text { font-size: 24rpx; color: #374151; line-height: 1.6; }
+.rectification-completed-time { display: block; margin-top: 8rpx; font-size: 20rpx; color: #16a34a; }
+.rectification-loading { padding: 20rpx 0; text-align: center; }
+.rectification-loading-text { font-size: 22rpx; color: #9ca3af; }
 
 /* ========== Sub Page Misc ========== */
 .calendar { margin-top: 12rpx; display: flex; flex-wrap: wrap; gap: 8rpx; }
