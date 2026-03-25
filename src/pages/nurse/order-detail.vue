@@ -64,28 +64,59 @@
       </view>
     </view>
 
-    <!-- 服务日志（未接单不显示） -->
+    <!-- 服务日志 — 可收缩 -->
     <view class="card" v-if="order.status !== 'WAITING_NURSE_ACCEPT'">
-      <view class="log-header">
-        <text class="card-title no-border">服务日志</text>
-        <text class="log-count" v-if="logs.length">{{ logs.length }} 条</text>
+      <view class="log-header" @click="logExpanded = !logExpanded">
+        <view class="log-header-left">
+          <text class="card-title no-border">服务日志</text>
+          <text class="log-count" v-if="logs.length">{{ logs.length }} 条</text>
+        </view>
+        <image
+          class="log-toggle-arrow"
+          :class="{ expanded: logExpanded }"
+          src="/static/manager/icon-arrow-right.png"
+          mode="aspectFit"
+        />
       </view>
-      <view v-if="logs.length === 0" class="empty-log">
-        <text class="empty-log-text">暂无护理日志</text>
+      <view v-if="logExpanded">
+        <view v-if="logs.length === 0" class="empty-log">
+          <text class="empty-log-text">暂无护理日志</text>
+        </view>
+        <view v-else class="log-list">
+          <view v-for="log in logs" :key="log.id" class="log-item log-item-clickable" @click="goLogDetail(log)">
+            <view v-if="log.pendingTaskCount > 0" class="log-badge">{{ log.pendingTaskCount > 99 ? '99+' : log.pendingTaskCount }}</view>
+            <view class="log-item-head">
+              <text class="log-date">{{ formatDate(log.date || log.createdAt) }}</text>
+              <text :class="['log-type-tag', log.status === 'ABNORMAL' ? 'log-abnormal' : '']">
+                {{ getLogHeadTag(log) }}
+              </text>
+            </view>
+            <view class="log-body">
+              <text class="log-content">{{ log.content }}</text>
+              <image class="log-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
       </view>
-      <view v-else class="log-list">
-        <view v-for="log in logs" :key="log.id" class="log-item log-item-clickable" @click="goLogDetail(log)">
-          <view v-if="log.pendingTaskCount > 0" class="log-badge">{{ log.pendingTaskCount > 99 ? '99+' : log.pendingTaskCount }}</view>
-          <view class="log-item-head">
-            <text class="log-date">{{ formatDate(log.date || log.createdAt) }}</text>
-            <text :class="['log-type-tag', log.status === 'ABNORMAL' ? 'log-abnormal' : '']">
-              {{ getLogHeadTag(log) }}
-            </text>
+    </view>
+
+    <!-- 用户评价 — 已完成订单且有评价时展示 -->
+    <view class="card" v-if="order.status === 'COMPLETED' && reviews.length > 0">
+      <text class="card-title">用户评价</text>
+      <view v-for="(rv, idx) in reviews" :key="rv.id" class="review-block" :class="{ 'review-block-border': idx > 0 }">
+        <view class="review-head">
+          <view class="review-type-row">
+            <text class="review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
+            <view class="review-stars">
+              <text v-for="s in 5" :key="s" class="review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+            </view>
+            <text class="review-rating-label">{{ ratingLabels[(rv.rating || 5) - 1] }}</text>
           </view>
-          <view class="log-body">
-            <text class="log-content">{{ log.content }}</text>
-            <image class="log-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
-          </view>
+          <text class="review-time">{{ formatDate(rv.createdAt) }}</text>
+        </view>
+        <text class="review-comment" v-if="rv.comment">{{ rv.comment }}</text>
+        <view class="review-tags" v-if="rv.tags && rv.tags.length">
+          <text v-for="tag in rv.tags" :key="tag" class="review-tag">{{ tag }}</text>
         </view>
       </view>
     </view>
@@ -124,7 +155,10 @@ import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.j
 
 const order = ref(null)
 const logs = ref([])
+const reviews = ref([])
 const loadError = ref('')
+const logExpanded = ref(false)
+const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
 const actionLoading = ref(false)
 const completeFlag = ref({ hasAnyLog: false, hasApprovedLog: false, hasPendingAuditLog: false, hasPendingTasks: false })
 let orderId = null
@@ -139,6 +173,7 @@ onLoad((options) => {
     loadOrder()
     loadLogs()
     loadCompleteFlag()
+    loadReviews()
   } else {
     loadError.value = '参数错误'
   }
@@ -149,6 +184,7 @@ onShow(() => {
     loadOrder()
     loadLogs()
     loadCompleteFlag()
+    loadReviews()
   }
 })
 
@@ -180,6 +216,15 @@ const loadLogs = async () => {
     logs.value = Array.isArray(res) ? res : (res?.data || [])
   } catch (e) {
     logs.value = []
+  }
+}
+
+const loadReviews = async () => {
+  try {
+    const res = await get(`/api/care/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
+    reviews.value = Array.isArray(res) ? res : []
+  } catch {
+    reviews.value = []
   }
 }
 
@@ -462,12 +507,37 @@ const getLogHeadTag = (log) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  cursor: pointer;
   margin-bottom: 16rpx;
+}
+
+.log-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex: 1;
+}
+
+.log-toggle-arrow {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.35;
+  flex-shrink: 0;
+  transform: rotate(90deg);
+  transition: transform 0.25s ease;
+}
+
+.log-toggle-arrow.expanded {
+  transform: rotate(270deg);
 }
 
 .log-count {
   font-size: 22rpx;
   color: #9ca3af;
+}
+
+.log-list {
+  margin-top: 16rpx;
 }
 
 .empty-log {
@@ -640,5 +710,84 @@ const getLogHeadTag = (log) => {
 .loading-text {
   font-size: 28rpx;
   color: #9ca3af;
+}
+
+/* 用户评价 */
+.review-block {
+  padding-bottom: 20rpx;
+}
+
+.review-block-border {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid #f3f4f6;
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.review-type-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.review-type-tag {
+  font-size: 20rpx;
+  color: #ea580c;
+  background: #fff7ed;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+}
+
+.review-stars {
+  display: flex;
+  gap: 4rpx;
+}
+
+.review-star {
+  font-size: 28rpx;
+  color: #e5e7eb;
+}
+
+.review-star.active {
+  color: #f59e0b;
+}
+
+.review-rating-label {
+  font-size: 22rpx;
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+.review-time {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.review-comment {
+  font-size: 26rpx;
+  color: #374151;
+  line-height: 1.6;
+  display: block;
+  margin-bottom: 12rpx;
+}
+
+.review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.review-tag {
+  font-size: 22rpx;
+  color: #6b7280;
+  background: #f3f4f6;
+  padding: 6rpx 16rpx;
+  border-radius: 8rpx;
 }
 </style>

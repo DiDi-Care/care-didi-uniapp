@@ -1,61 +1,68 @@
 <template>
   <view class="container" v-if="nurse">
-    <!-- 护工基本信息 -->
+    <!-- 资料卡 — 参考项目经理端护工详情 -->
     <view class="profile-card">
-      <view class="avatar-wrap">
-        <text class="avatar-text">{{ nurse.name ? nurse.name[0] : '护' }}</text>
-      </view>
-      <view class="profile-info">
-        <view class="name-row">
-          <text class="nurse-name">{{ nurse.name }}</text>
-          <view class="tags">
-            <text v-if="nurse.isVerified" class="tag verified">实名认证</text>
-            <text v-if="nurse.type && nurse.type.includes('金牌')" class="tag gold">金牌</text>
-          </view>
+      <view class="profile-banner"></view>
+      <view class="profile-body">
+        <view class="profile-avatar-lg">
+          <text class="profile-avatar-char">{{ nurse.name ? nurse.name[0] : '护' }}</text>
         </view>
-        <text class="nurse-type">{{ nurse.type || '普通护工' }}</text>
-        <view class="stats-row">
-          <text class="rating">⭐ {{ nurse.rating || '5.0' }}</text>
-          <text class="orders-count">{{ nurse.completedOrders || 0 }}单</text>
-          <view class="status-badge" :class="nurse.status">{{ getStatusText(nurse.status) }}</view>
+        <text class="profile-name">{{ nurse.name }}</text>
+        <text class="profile-id">{{ nurse.phone || '' }}{{ nurse.type ? ' | ' + nurse.type : '' }}</text>
+        <view class="profile-stats-row">
+          <view class="profile-stat-item">
+            <text class="profile-stat-num">{{ nurse.rating || '5.0' }}</text>
+            <text class="profile-stat-label">评分</text>
+          </view>
+          <view class="profile-stat-item">
+            <text class="profile-stat-num">{{ nurse.ordersCompleted || nurse.completedOrders || 0 }}</text>
+            <text class="profile-stat-label">服务单</text>
+          </view>
+          <view class="profile-stat-item">
+            <text :class="['profile-stat-num', nurse.status === 'IDLE' ? 'green' : 'red']">{{ getStatusText(nurse.status) }}</text>
+            <text class="profile-stat-label">状态</text>
+          </view>
         </view>
       </view>
     </view>
 
-    <!-- 详细信息 -->
-    <view class="detail-section">
-      <text class="section-title">基本信息</text>
-      <view class="detail-item">
-        <text class="detail-label">年龄</text>
-        <text class="detail-value">{{ nurse.age ? nurse.age + '岁' : '未知' }}</text>
-      </view>
-      <view class="detail-item">
-        <text class="detail-label">工作年限</text>
-        <text class="detail-value">{{ nurse.workYears ? nurse.workYears + '年' : '未知' }}</text>
-      </view>
-      <view class="detail-item">
-        <text class="detail-label">服务医院</text>
-        <text class="detail-value">{{ nurse.hospitalName || '多家医院' }}</text>
+    <!-- 基本信息 -->
+    <view class="section-box">
+      <text class="section-label">基本信息</text>
+      <view class="info-card">
+        <view class="info-item" v-if="nurse.age">
+          <text class="info-key">年龄</text>
+          <text class="info-val">{{ nurse.age }}岁</text>
+        </view>
+        <view class="info-item" v-if="nurse.workYears">
+          <text class="info-key">工作年限</text>
+          <text class="info-val">{{ nurse.workYears }}年</text>
+        </view>
+        <view class="info-item">
+          <text class="info-key">服务医院</text>
+          <text class="info-val">{{ nurse.hospitalName || '多家医院' }}</text>
+        </view>
       </view>
     </view>
 
     <!-- 技能标签 -->
-    <view class="detail-section" v-if="nurse.skills && nurse.skills.length">
-      <text class="section-title">专业技能</text>
+    <view class="section-box" v-if="parsedSkills.length > 0">
+      <text class="section-label">专业技能</text>
       <view class="skills-wrap">
-        <text v-for="(skill, i) in nurse.skills" :key="i" class="skill-tag">{{ skill }}</text>
+        <text class="skill-chip" v-for="(skill, i) in parsedSkills" :key="i">{{ skill }}</text>
       </view>
     </view>
 
     <!-- 个人简介 -->
-    <view class="detail-section" v-if="nurse.bio">
-      <text class="section-title">个人简介</text>
+    <view class="section-box section-box-bio" v-if="nurse.bio">
+      <text class="section-label">个人简介</text>
       <text class="bio-text">{{ nurse.bio }}</text>
     </view>
 
-    <!-- 底部预约按钮 -->
+    <!-- 底部操作栏：返回 + 拨打电话 -->
     <view class="bottom-bar">
-      <view class="btn-book" @click="bookNurse">立即预约</view>
+      <view class="btn-back" @click="goBack">返回</view>
+      <view v-if="nurse.phone" class="btn-call" @click="callNurse">拨打电话</view>
     </view>
   </view>
 
@@ -65,7 +72,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { get } from '../../utils/request.js'
 
@@ -84,17 +91,29 @@ const loadNurse = async () => {
     const res = await get(`/api/care/nurses/${nurseId}`, {}, { showLoading: true })
     nurse.value = res?.data || res
   } catch (e) {
-    console.error('加载护工详情失败:', e)
     loadError.value = '加载失败，请返回重试'
   }
 }
 
-const bookNurse = () => {
-  uni.showToast({ title: '请在首页选择医院和套餐后预约', icon: 'none', duration: 2500 })
+const parsedSkills = computed(() => {
+  const s = nurse.value?.skills
+  if (!s) return []
+  if (Array.isArray(s)) return s
+  return String(s).split(/[、,，]/).map(i => i.trim()).filter(Boolean)
+})
+
+const callNurse = () => {
+  if (nurse.value?.phone) {
+    uni.makePhoneCall({ phoneNumber: nurse.value.phone })
+  }
+}
+
+const goBack = () => {
+  uni.navigateBack()
 }
 
 const getStatusText = (status) => {
-  const map = { IDLE: '空闲', BUSY: '忙碌', OFF: '休息', LEAVE: '请假' }
+  const map = { IDLE: '空闲', BUSY: '服务中', OFF: '休息', LEAVE: '请假' }
   return map[status] || '空闲'
 }
 </script>
@@ -102,176 +121,197 @@ const getStatusText = (status) => {
 <style scoped>
 .container {
   min-height: 100vh;
-  background: #f5f7fa;
-  padding-bottom: 160rpx;
+  background: #f4f6fb;
+  padding-bottom: 140rpx;
 }
 
+/* 资料卡 — 参考项目经理端 */
 .profile-card {
-  background: linear-gradient(135deg, #FF6B35 0%, #e85d2a 100%);
-  padding: 40rpx 32rpx;
-  display: flex;
-  align-items: center;
-  gap: 24rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  margin: 24rpx 28rpx;
+  overflow: hidden;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 }
 
-.avatar-wrap {
-  width: 120rpx;
-  height: 120rpx;
+.profile-banner {
+  height: 140rpx;
+  background: linear-gradient(135deg, #FF6B35, #e85d2a);
+}
+
+.profile-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 28rpx 28rpx;
+  margin-top: -70rpx;
+}
+
+.profile-avatar-lg {
+  width: 140rpx;
+  height: 140rpx;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, #FF6B35, #e85d2a);
+  border: 8rpx solid #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
 
-.avatar-text {
-  font-size: 52rpx;
-  font-weight: bold;
+.profile-avatar-char {
+  font-size: 56rpx;
   color: #fff;
-}
-
-.profile-info {
-  flex: 1;
-}
-
-.name-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-bottom: 8rpx;
-}
-
-.nurse-name {
-  font-size: 40rpx;
   font-weight: bold;
-  color: #fff;
 }
 
-.tags {
-  display: flex;
-  gap: 8rpx;
+.profile-name {
+  font-size: 38rpx;
+  font-weight: bold;
+  color: #1f2937;
+  margin-top: 16rpx;
 }
 
-.tag {
-  padding: 4rpx 12rpx;
-  border-radius: 4rpx;
-  font-size: 20rpx;
-}
-
-.tag.verified { background: rgba(24, 144, 255, 0.3); color: #fff; }
-.tag.gold { background: rgba(250, 140, 22, 0.3); color: #fff; }
-
-.nurse-type {
-  display: block;
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.8);
-  margin-bottom: 12rpx;
-}
-
-.stats-row {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-
-.rating {
-  font-size: 26rpx;
-  color: #ffe58f;
-}
-
-.orders-count {
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.status-badge {
-  padding: 6rpx 16rpx;
-  border-radius: 6rpx;
+.profile-id {
   font-size: 22rpx;
+  color: #6b7280;
+  margin-top: 4rpx;
 }
 
-.status-badge.IDLE { background: rgba(82, 196, 26, 0.2); color: #b7eb8f; }
-.status-badge.BUSY { background: rgba(245, 34, 45, 0.2); color: #ffa39e; }
-.status-badge.OFF,
-.status-badge.LEAVE { background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.7); }
-
-.detail-section {
-  background: #fff;
-  margin: 16rpx 24rpx;
-  border-radius: 16rpx;
-  padding: 28rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.section-title {
-  display: block;
-  font-size: 30rpx;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 20rpx;
-}
-
-.detail-item {
+.profile-stats-row {
   display: flex;
+  width: 100%;
+  justify-content: space-around;
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 2rpx solid #f3f4f6;
+}
+
+.profile-stat-item {
+  text-align: center;
+}
+
+.profile-stat-num {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #1f2937;
+  display: block;
+}
+
+.profile-stat-num.green { color: #22c55e; }
+.profile-stat-num.red { color: #ef4444; }
+
+.profile-stat-label {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+/* 信息区块 */
+.section-box {
+  padding: 0 28rpx 24rpx;
+}
+
+.section-label {
+  font-size: 26rpx;
+  font-weight: bold;
+  color: #1f2937;
+  display: block;
+  margin-bottom: 16rpx;
+}
+
+.info-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 16rpx 24rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+}
+
+.info-item {
+  display: flex;
+  justify-content: space-between;
   padding: 14rpx 0;
-  border-bottom: 2rpx solid #f5f5f5;
+  border-bottom: 2rpx solid #f3f4f6;
 }
 
-.detail-item:last-child {
-  border-bottom: none;
+.info-item:last-child { border-bottom: none; }
+
+.info-key {
+  font-size: 26rpx;
+  color: #9ca3af;
 }
 
-.detail-label {
-  font-size: 28rpx;
-  color: #999;
-  width: 140rpx;
+.info-val {
+  font-size: 26rpx;
+  color: #374151;
+  font-weight: 500;
 }
 
-.detail-value {
-  font-size: 28rpx;
-  color: #333;
-  flex: 1;
-}
-
+/* 技能标签 */
 .skills-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
+  gap: 10rpx;
 }
 
-.skill-tag {
+.skill-chip {
+  font-size: 22rpx;
+  background: #fff7ed;
+  color: #ea580c;
   padding: 8rpx 20rpx;
-  background: #f0f2ff;
-  color: #FF6B35;
-  border-radius: 6rpx;
-  font-size: 26rpx;
+  border-radius: 8rpx;
+}
+
+/* 简介 */
+.section-box-bio {
+  margin-top: 8rpx;
+  padding-bottom: 32rpx;
 }
 
 .bio-text {
-  font-size: 28rpx;
-  color: #555;
-  line-height: 1.7;
+  font-size: 26rpx;
+  color: #4b5563;
+  line-height: 1.8;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 28rpx;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 }
 
+/* 底部操作栏 */
 .bottom-bar {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   padding: 20rpx 32rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   background: #fff;
   box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.08);
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
 }
 
-.btn-book {
+.btn-back {
+  flex: 1;
+  background: #f3f4f6;
+  color: #374151;
+  text-align: center;
+  padding: 24rpx;
+  border-radius: 14rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.btn-call {
+  flex: 1;
   background: linear-gradient(135deg, #FF6B35, #e85d2a);
   color: #fff;
   text-align: center;
-  padding: 28rpx;
-  border-radius: 50rpx;
-  font-size: 32rpx;
-  font-weight: bold;
+  padding: 24rpx;
+  border-radius: 14rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  box-shadow: 0 6rpx 16rpx rgba(255, 107, 53, 0.25);
 }
 
 .loading-page {

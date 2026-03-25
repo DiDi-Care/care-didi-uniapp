@@ -11,9 +11,22 @@
       </view>
     </view>
 
+    <!-- 已有评价展示（追评模式下显示） -->
+    <view class="existing-review" v-if="isAppend && initialReview">
+      <text class="existing-title">我的评价</text>
+      <view class="existing-stars">
+        <text v-for="i in 5" :key="i" class="star-small" :class="{ active: i <= (initialReview.rating || 5) }">★</text>
+        <text class="existing-rating-text">{{ ratingLabels[(initialReview.rating || 5) - 1] }}</text>
+      </view>
+      <text class="existing-comment" v-if="initialReview.comment">{{ initialReview.comment }}</text>
+      <view class="existing-tags" v-if="initialReview.tags && initialReview.tags.length">
+        <text v-for="tag in initialReview.tags" :key="tag" class="existing-tag">{{ tag }}</text>
+      </view>
+    </view>
+
     <!-- 评分 -->
     <view class="rating-section">
-      <text class="section-title">服务评分</text>
+      <text class="section-title">{{ isAppend ? '追评评分' : '服务评分' }}</text>
       <view class="stars">
         <text
           v-for="i in 5"
@@ -28,11 +41,11 @@
 
     <!-- 评价内容 -->
     <view class="comment-section">
-      <text class="section-title">评价内容</text>
+      <text class="section-title">{{ isAppend ? '追评内容' : '评价内容' }}</text>
       <textarea
         v-model="comment"
         class="comment-input"
-        placeholder="请分享您对本次服务的感受..."
+        :placeholder="isAppend ? '请补充您对本次服务的追加评价...' : '请分享您对本次服务的感受...'"
         maxlength="200"
       />
       <text class="word-count">{{ comment.length }}/200</text>
@@ -55,7 +68,7 @@
     <!-- 提交按钮 -->
     <view class="bottom-bar">
       <view class="btn-submit" @click="submitReview" :class="{ loading: submitting }">
-        {{ submitting ? '提交中...' : '提交评价' }}
+        {{ submitting ? '提交中...' : (isAppend ? '提交追评' : '提交评价') }}
       </view>
     </view>
   </view>
@@ -71,6 +84,8 @@ const rating = ref(5)
 const comment = ref('')
 const selectedTags = ref([])
 const submitting = ref(false)
+const isAppend = ref(false)
+const initialReview = ref(null)
 let orderId = null
 
 const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
@@ -78,16 +93,45 @@ const quickTags = ['服务专业', '态度好', '耐心细致', '技术娴熟', 
 
 onLoad((options) => {
   orderId = options.orderId
-  if (orderId) loadOrder()
+  if (options.type === 'APPEND') isAppend.value = true
+  if (orderId) {
+    loadOrder()
+    loadExistingReviews()
+  }
 })
 
 const loadOrder = async () => {
   try {
     const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: false })
     order.value = res?.data || res
-  } catch (e) {
-    console.error('加载订单失败:', e)
-  }
+  } catch (e) {}
+}
+
+const loadExistingReviews = async () => {
+  try {
+    const res = await get(`/api/care/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
+    const reviews = Array.isArray(res) ? res : []
+    const initial = reviews.find(r => r.type === 'INITIAL' || !r.type)
+    if (initial) {
+      initialReview.value = initial
+      if (!isAppend.value) {
+        const hasAppend = reviews.some(r => r.type === 'APPEND')
+        if (hasAppend) {
+          uni.showModal({
+            title: '提示',
+            content: '该订单已完成评价和追评',
+            showCancel: false,
+            success: () => uni.navigateBack()
+          })
+        } else {
+          isAppend.value = true
+          uni.setNavigationBarTitle({ title: '追加评价' })
+        }
+      } else {
+        uni.setNavigationBarTitle({ title: '追加评价' })
+      }
+    }
+  } catch (e) {}
 }
 
 const toggleTag = (tag) => {
@@ -103,16 +147,24 @@ const submitReview = async () => {
   if (submitting.value) return
   submitting.value = true
   try {
-    await post('/api/care/reviews', {
+    const body = {
       orderId,
       rating: rating.value,
       comment: comment.value,
-      tags: selectedTags.value
-    })
-    uni.showToast({ title: '评价成功', icon: 'success' })
+      tags: selectedTags.value,
+      type: isAppend.value ? 'APPEND' : 'INITIAL'
+    }
+    if (order.value?.nurseId) body.nurseId = order.value.nurseId
+    if (order.value?.nurseName) body.nurseName = order.value.nurseName
+    if (order.value?.patientId) body.patientId = order.value.patientId
+    if (order.value?.patientName) body.patientName = order.value.patientName
+
+    await post('/api/care/reviews', body)
+    uni.showToast({ title: isAppend.value ? '追评成功' : '评价成功', icon: 'success' })
     setTimeout(() => uni.navigateBack(), 1500)
   } catch (e) {
-    uni.showToast({ title: '提交失败，请重试', icon: 'none' })
+    const msg = e?.data?.error || '提交失败，请重试'
+    uni.showToast({ title: msg, icon: 'none' })
   } finally {
     submitting.value = false
   }
@@ -166,6 +218,69 @@ const submitReview = async () => {
 .service-name {
   font-size: 26rpx;
   color: rgba(255, 255, 255, 0.8);
+}
+
+/* 已有评价 */
+.existing-review {
+  background: #fff;
+  margin: 16rpx 24rpx;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  border-left: 6rpx solid #FF6B35;
+}
+
+.existing-title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: bold;
+  color: #999;
+  margin-bottom: 12rpx;
+}
+
+.existing-stars {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  margin-bottom: 12rpx;
+}
+
+.star-small {
+  font-size: 32rpx;
+  color: #e0e0e0;
+}
+
+.star-small.active {
+  color: #faad14;
+}
+
+.existing-rating-text {
+  font-size: 24rpx;
+  color: #FF6B35;
+  font-weight: 500;
+  margin-left: 12rpx;
+}
+
+.existing-comment {
+  display: block;
+  font-size: 26rpx;
+  color: #555;
+  line-height: 1.6;
+  margin-bottom: 12rpx;
+}
+
+.existing-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.existing-tag {
+  font-size: 22rpx;
+  padding: 6rpx 16rpx;
+  background: #fff7ed;
+  color: #ea580c;
+  border-radius: 6rpx;
 }
 
 .rating-section,
@@ -254,6 +369,7 @@ const submitReview = async () => {
   left: 0;
   right: 0;
   padding: 20rpx 32rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   background: #fff;
   box-shadow: 0 -2rpx 12rpx rgba(0, 0, 0, 0.08);
 }
@@ -262,9 +378,9 @@ const submitReview = async () => {
   background: linear-gradient(135deg, #FF6B35, #e85d2a);
   color: #fff;
   text-align: center;
-  padding: 28rpx;
-  border-radius: 50rpx;
-  font-size: 32rpx;
+  padding: 26rpx;
+  border-radius: 14rpx;
+  font-size: 30rpx;
   font-weight: bold;
 }
 

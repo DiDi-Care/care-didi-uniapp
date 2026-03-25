@@ -96,9 +96,12 @@
             </view>
             <view class="order-tabs">
               <view class="order-tab order-tab-pinned" :class="{ 'order-tab-active': orderStatusFilter === 'ALL' }" @click="setOrderStatusFilter('ALL')">全部</view>
-              <view class="order-tabs-scroll">
-                <view v-for="tab in qcOrderTabs.slice(1)" :key="tab.key" class="order-tab" :class="{ 'order-tab-active': orderStatusFilter === tab.key }" @click="setOrderStatusFilter(tab.key)">{{ tab.label }}</view>
-              </view>
+              <scroll-view scroll-x class="order-tabs-scroll" @scroll="onOrderTabScroll">
+                <view class="order-tabs-scroll-inner">
+                  <view v-for="tab in qcOrderTabs.slice(1)" :key="tab.key" class="order-tab" :class="{ 'order-tab-active': orderStatusFilter === tab.key }" @click="setOrderStatusFilter(tab.key)">{{ tab.label }}</view>
+                </view>
+              </scroll-view>
+              <image class="order-tab-arrow" :class="{ 'order-tab-arrow-hide': orderTabScrolledEnd }" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
             </view>
           </view>
           <view v-if="filteredOrders.length === 0 && !orderLoading" class="empty">暂无订单数据</view>
@@ -128,8 +131,13 @@
                   </view>
                 </view>
                 <view class="order-card-footer">
-                  <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
-                  <text class="footer-detail-btn">查看详情</text>
+                  <view>
+                    <text class="footer-label">订单金额</text>
+                    <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
+                  </view>
+                  <view class="action-btn action-btn-outline">
+                    <text class="action-btn-text">详情</text>
+                  </view>
                 </view>
               </view>
               <view class="card-arrow-col">
@@ -465,21 +473,49 @@
             </view>
 
             <view class="box">
-              <view class="box-head-row">
-                <text class="box-title">护理日志</text>
-                <text class="meta">共 {{ orderDetailLogs.length }} 条</text>
-              </view>
-              <view v-if="orderDetailLogsLoading" class="empty" style="margin:0;">加载中...</view>
-              <view v-else-if="orderDetailLogs.length === 0" class="empty" style="margin:0;">暂无护理日志</view>
-              <view v-for="log in orderDetailLogs" :key="log.id" class="log-box" :class="log.isAbnormal ? 'log-box-abnormal' : ''" @click="openLogDetail(log)">
-                <view class="log-box-head">
-                  <text class="log-box-title">{{ formatDateTime(log.serviceTime) }}</text>
-                  <text :class="['log-task-tag', log.status === 'REJECTED' ? 'log-task-tag-abnormal' : log.status === 'APPROVED' ? 'log-task-tag-approved' : '']">{{ mapLogStatus(log.status) }}</text>
+              <view class="box-head-row box-head-clickable" @click="orderLogExpanded = !orderLogExpanded">
+                <view class="box-head-left">
+                  <text class="box-title">护理日志</text>
+                  <text class="meta">共 {{ orderDetailLogs.length }} 条</text>
                 </view>
-                <text class="log-content ellipsis-1">{{ log.content || '暂无内容' }}</text>
-                <view class="go-row">
-                  <text class="go-order">{{ log.careItems || '日常护理' }}{{ log.nurseName ? ' · ' + log.nurseName : '' }}</text>
-                  <text class="go">查看详情 ></text>
+                <image class="box-toggle-arrow" :class="{ expanded: orderLogExpanded }" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+              </view>
+              <view v-if="orderLogExpanded">
+                <view v-if="orderDetailLogsLoading" class="empty" style="margin:0;">加载中...</view>
+                <view v-else-if="orderDetailLogs.length === 0" class="empty" style="margin:0;">暂无护理日志</view>
+                <view v-for="log in orderDetailLogs" :key="log.id" class="log-box" :class="log.isAbnormal ? 'log-box-abnormal' : ''" @click="openLogDetail(log)">
+                  <view class="log-box-head">
+                    <text class="log-box-title">{{ formatDateTime(log.serviceTime) }}</text>
+                    <text :class="['log-task-tag', log.status === 'REJECTED' ? 'log-task-tag-abnormal' : log.status === 'APPROVED' ? 'log-task-tag-approved' : '']">{{ mapLogStatus(log.status) }}</text>
+                  </view>
+                  <text class="log-content ellipsis-1">{{ log.content || '暂无内容' }}</text>
+                  <view class="go-row">
+                    <text class="go-order">{{ log.careItems || '日常护理' }}{{ log.nurseName ? ' · ' + log.nurseName : '' }}</text>
+                    <text class="go">查看详情 ></text>
+                  </view>
+                </view>
+              </view>
+            </view>
+
+            <!-- 用户评价 -->
+            <view class="box" v-if="selectedOrder.status === 'COMPLETED' && orderDetailReviews.length > 0">
+              <view class="box-head-row">
+                <text class="box-title">用户评价</text>
+              </view>
+              <view v-for="(rv, idx) in orderDetailReviews" :key="rv.id" class="qc-review-block" :class="{ 'qc-review-block-border': idx > 0 }">
+                <view class="qc-review-head">
+                  <view class="qc-review-type-row">
+                    <text class="qc-review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
+                    <view class="qc-review-stars">
+                      <text v-for="s in 5" :key="s" class="qc-review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+                    </view>
+                    <text class="qc-review-rating-label">{{ qcRatingLabels[(rv.rating || 5) - 1] }}</text>
+                  </view>
+                  <text class="qc-review-time">{{ formatDateTime(rv.createdAt) }}</text>
+                </view>
+                <text class="qc-review-comment" v-if="rv.comment">{{ rv.comment }}</text>
+                <view class="qc-review-tags" v-if="rv.tags && rv.tags.length">
+                  <text v-for="tag in rv.tags" :key="tag" class="qc-review-tag">{{ tag }}</text>
                 </view>
               </view>
             </view>
@@ -955,6 +991,13 @@ const auditLoadingMore = ref(false)
 const ORDER_PAGE_SIZE = 15
 const QC_ORDER_STATUSES = 'WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE,COMPLETED,CANCELLED_USER_UNREFUNDED,CANCELLED_USER_REFUNDED,CANCELLED_NURSE'
 const orderStatusFilter = ref('ALL')
+const orderTabScrolledEnd = ref(false)
+let maxOrderTabScroll = 0
+const onOrderTabScroll = (e) => {
+  const scrollLeft = e.detail.scrollLeft || 0
+  if (scrollLeft > maxOrderTabScroll) maxOrderTabScroll = scrollLeft
+  orderTabScrolledEnd.value = maxOrderTabScroll > 0 && (maxOrderTabScroll - scrollLeft < 10)
+}
 const qcOrderTabs = [
   { key: 'ALL', label: '全部' },
   { key: 'WAITING_NURSE_ACCEPT', label: '待接单' },
@@ -994,6 +1037,9 @@ const profileForm = ref({ name: '张质检', phone: '13800008888', area: '住院
 const nurseHistoryOrders = ref([])
 const orderDetailLogs = ref([])
 const orderDetailLogsLoading = ref(false)
+const orderLogExpanded = ref(false)
+const orderDetailReviews = ref([])
+const qcRatingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
 const wsStats = ref({ monthlyAuditCount: 0, approvedCount: 0, rejectedCount: 0, passRate: 0, pendingCount: 0 })
 const previousView = ref('main')
 
@@ -1340,7 +1386,10 @@ const openOrderDetail = (order) => {
   detailTitle.value = '订单详情'
   currentView.value = 'orderDetail'
   orderDetailLogs.value = []
+  orderDetailReviews.value = []
+  orderLogExpanded.value = false
   loadOrderLogs(order)
+  loadOrderReviews(order.id)
 }
 const loadOrderLogs = async (order) => {
   const oid = order.id
@@ -1352,6 +1401,13 @@ const loadOrderLogs = async (order) => {
     orderDetailLogs.value = records.map(mapLogItem)
   } catch (e) {}
   orderDetailLogsLoading.value = false
+}
+const loadOrderReviews = async (orderId) => {
+  if (!orderId) return
+  try {
+    const res = await get(`${API_BASE}/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
+    orderDetailReviews.value = Array.isArray(res) ? res : []
+  } catch { orderDetailReviews.value = [] }
 }
 const openNurseDetail = (nurse, fromView = 'main') => {
   previousView.value = fromView
@@ -1572,12 +1628,15 @@ const logout = () => {
 .order-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
 .order-tabs { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 8rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
 .order-tab-pinned { flex-shrink: 0; margin-right: 4rpx; }
-.order-tabs-scroll { flex: 1; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.order-tabs-scroll::-webkit-scrollbar { display: none; }
-.order-tabs-scroll > .order-tab { flex: 0 0 33.33%; min-width: 0; }
-.order-tab { text-align: center; padding: 14rpx 16rpx; font-size: 24rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; white-space: nowrap; box-sizing: border-box; transition: all .2s; }
+.order-tabs-scroll { flex: 1; width: 0; white-space: nowrap; scrollbar-width: none; }
+.order-tabs-scroll :deep(::-webkit-scrollbar) { display: none; }
+.order-tabs-scroll-inner { display: inline-flex; }
+.order-tabs-scroll-inner > .order-tab { min-width: 160rpx; padding: 12rpx 24rpx; }
+.order-tab { text-align: center; padding: 12rpx 16rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; white-space: nowrap; box-sizing: border-box; transition: all .2s; }
 .order-tab:active { opacity: .7; }
 .order-tab-active { color: #fff; background: var(--qc-primary); box-shadow: 0 2rpx 8rpx rgba(59, 130, 246, 0.3); font-weight: 600; }
+.order-tab-arrow { width: 24rpx; height: 24rpx; flex-shrink: 0; opacity: 0.3; margin-left: 4rpx; transition: opacity 0.3s ease, transform 0.3s ease; }
+.order-tab-arrow-hide { opacity: 0; transform: translateX(8rpx); pointer-events: none; }
 
 /* ========== Common ========== */
 .ta { margin-top: 12rpx; background: #f9fbff; border-radius: 16rpx; min-height: 176rpx; font-size: 26rpx; padding: 20rpx; border: 1rpx solid #e7ecf5; }
@@ -1596,7 +1655,9 @@ const logout = () => {
 .detail-text-secondary { font-size: 24rpx; color: #6b7280; flex: 1; }
 .detail-text-muted { font-size: 22rpx; color: #9ca3af; flex: 1; }
 .order-card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 12rpx; }
-.footer-detail-btn { font-size: 22rpx; color: var(--qc-primary); }
+.action-btn { padding: 12rpx 28rpx; border-radius: 12rpx; }
+.action-btn-outline { background: #fff; border: 2rpx solid #e5e7eb; }
+.action-btn-text { font-size: 24rpx; font-weight: 600; color: #6b7280; }
 .card-body { display: flex; align-items: stretch; }
 .card-content { flex: 1; min-width: 0; }
 .card-arrow-col { display: flex; align-items: center; padding-left: 8rpx; flex-shrink: 0; }
@@ -1916,4 +1977,25 @@ const logout = () => {
 
 /* ========== Review Rating ========== */
 .review-rating { display: flex; align-items: center; gap: 4rpx; font-size: 24rpx; color: #f97316; background: #fff7ed; padding: 4rpx 12rpx; border-radius: 8rpx; }
+
+/* ========== Collapsible Log & Review ========== */
+.box-head-clickable { cursor: pointer; }
+.box-head-left { display: flex; align-items: center; gap: 12rpx; flex: 1; }
+.box-head-left .box-title { margin-bottom: 0; }
+.box-toggle-arrow { width: 28rpx; height: 28rpx; opacity: 0.35; flex-shrink: 0; transform: rotate(90deg); transition: transform 0.25s ease; }
+.box-toggle-arrow.expanded { transform: rotate(270deg); }
+
+.qc-review-block { padding-bottom: 20rpx; }
+.qc-review-block-border { margin-top: 20rpx; padding-top: 20rpx; border-top: 2rpx solid #f3f4f6; }
+.qc-review-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
+.qc-review-type-row { display: flex; align-items: center; gap: 10rpx; }
+.qc-review-type-tag { font-size: 20rpx; color: #ea580c; background: #fff7ed; padding: 2rpx 12rpx; border-radius: 8rpx; }
+.qc-review-stars { display: flex; gap: 4rpx; }
+.qc-review-star { font-size: 28rpx; color: #e5e7eb; }
+.qc-review-star.active { color: #f59e0b; }
+.qc-review-rating-label { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
+.qc-review-time { font-size: 22rpx; color: #9ca3af; }
+.qc-review-comment { font-size: 26rpx; color: #374151; line-height: 1.6; display: block; margin-bottom: 12rpx; }
+.qc-review-tags { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.qc-review-tag { font-size: 22rpx; color: #6b7280; background: #f3f4f6; padding: 6rpx 16rpx; border-radius: 8rpx; }
 </style>

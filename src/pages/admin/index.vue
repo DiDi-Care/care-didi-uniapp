@@ -317,7 +317,13 @@
                 </view>
               </view>
               <view class="order-tabs">
-                <view v-for="tab in orderTabs" :key="tab.key" class="order-tab" :class="{ 'order-tab-active': orderStatusFilter === tab.key }" @click="setOrderStatusFilter(tab.key)">{{ tab.label }}</view>
+                <view class="order-tab order-tab-pinned" :class="{ 'order-tab-active': orderStatusFilter === 'ALL' }" @click="setOrderStatusFilter('ALL')">全部</view>
+                <scroll-view scroll-x class="order-tabs-scroll" @scroll="onOrderTabScroll">
+                  <view class="order-tabs-scroll-inner">
+                    <view v-for="tab in orderTabs.slice(1)" :key="tab.key" class="order-tab" :class="{ 'order-tab-active': orderStatusFilter === tab.key }" @click="setOrderStatusFilter(tab.key)">{{ tab.label }}</view>
+                  </view>
+                </scroll-view>
+                <image class="order-tab-arrow" :class="{ 'order-tab-arrow-hide': orderTabScrolledEnd }" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
               </view>
             </view>
             <view v-if="filteredOrders.length === 0 && !orderLoading" class="empty">暂无订单数据</view>
@@ -933,6 +939,14 @@ const workCenterModules = [
   { key: 'CONSENT', label: '知情同意', icon: '/static/manager/tool-contract.png', color: 'red-bg' }
 ]
 
+const orderTabScrolledEnd = ref(false)
+let maxOrderTabScroll = 0
+const onOrderTabScroll = (e) => {
+  const scrollLeft = e.detail.scrollLeft || 0
+  if (scrollLeft > maxOrderTabScroll) maxOrderTabScroll = scrollLeft
+  orderTabScrolledEnd.value = maxOrderTabScroll > 0 && (maxOrderTabScroll - scrollLeft < 10)
+}
+
 const orderTabs = [
   { key: 'ALL', label: '全部' },
   { key: 'PENDING_ASSIGN', label: '待派单' },
@@ -1424,10 +1438,17 @@ const logout = () => {
 .order-search-input { flex: 1; font-size: 26rpx; color: #333; padding: 0 16rpx; height: 72rpx; }
 .order-search-placeholder { color: #bbb; font-size: 26rpx; }
 .order-search-clear { font-size: 28rpx; color: #bbb; padding: 0 8rpx; }
-.order-tabs { display: flex; flex-wrap: wrap; gap: 8rpx; background: #fff; border-radius: 20rpx; padding: 10rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
-.order-tab { flex: 0 0 calc((100% - 16rpx) / 3); text-align: center; padding: 14rpx 8rpx; font-size: 24rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; box-sizing: border-box; transition: all .2s; }
+.order-tabs { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 8rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
+.order-tab-pinned { flex-shrink: 0; margin-right: 4rpx; }
+.order-tabs-scroll { flex: 1; width: 0; white-space: nowrap; scrollbar-width: none; }
+.order-tabs-scroll :deep(::-webkit-scrollbar) { display: none; }
+.order-tabs-scroll-inner { display: inline-flex; }
+.order-tabs-scroll-inner > .order-tab { min-width: 160rpx; padding: 12rpx 24rpx; }
+.order-tab { text-align: center; padding: 12rpx 16rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; white-space: nowrap; box-sizing: border-box; transition: all .2s; }
 .order-tab:active { opacity: .7; }
 .order-tab-active { color: #fff; background: var(--admin-primary); box-shadow: 0 2rpx 8rpx rgba(30, 60, 114, 0.3); font-weight: 600; }
+.order-tab-arrow { width: 24rpx; height: 24rpx; flex-shrink: 0; opacity: 0.3; margin-left: 4rpx; transition: opacity 0.3s ease, transform 0.3s ease; }
+.order-tab-arrow-hide { opacity: 0; transform: translateX(8rpx); pointer-events: none; }
 
 /* ========== Nurse Filter & List ========== */
 .nurse-filter-box { padding: 12rpx 24rpx; display: flex; flex-direction: column; gap: 16rpx; }

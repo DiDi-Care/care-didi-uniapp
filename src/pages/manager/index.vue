@@ -139,9 +139,12 @@
               </view>
               <view class="dispatch-tabs">
                 <view class="dispatch-tab dispatch-tab-pinned" :class="{ 'dispatch-tab-active': dispatchStatusFilter === 'ALL' }" @click="dispatchStatusFilter = 'ALL'">全部</view>
-                <view class="dispatch-tabs-scroll">
-                  <view v-for="tab in dispatchTabs.slice(1)" :key="tab.key" class="dispatch-tab" :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }" @click="dispatchStatusFilter = tab.key">{{ tab.label }}</view>
-                </view>
+                <scroll-view scroll-x class="dispatch-tabs-scroll" @scroll="onDispatchTabScroll">
+                  <view class="dispatch-tabs-scroll-inner">
+                    <view v-for="tab in dispatchTabs.slice(1)" :key="tab.key" class="dispatch-tab" :class="{ 'dispatch-tab-active': dispatchStatusFilter === tab.key }" @click="dispatchStatusFilter = tab.key">{{ tab.label }}</view>
+                  </view>
+                </scroll-view>
+                <image class="dispatch-tab-arrow" :class="{ 'dispatch-tab-arrow-hide': dispatchTabScrolledEnd }" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
               </view>
             </view>
 
@@ -398,21 +401,49 @@
               </view>
 
               <view class="detail-box">
-                <view class="detail-box-head">
-                  <text class="detail-box-title">护理日志</text>
-                  <text class="mgr-meta">共 {{ detailOrderLogs.length }} 条</text>
-                </view>
-                <view v-if="detailOrderLogsLoading" class="empty-msg"><text class="empty-msg-text">加载中...</text></view>
-                <view v-else-if="detailOrderLogs.length === 0" class="empty-msg"><text class="empty-msg-text">暂无护理日志</text></view>
-                <view v-for="log in detailOrderLogs" :key="log.id" class="mgr-log-box" :class="log.isAbnormal ? 'mgr-log-abnormal' : ''" @click="openLogDetail(log)">
-                  <view class="mgr-log-head">
-                    <text class="mgr-log-time">{{ formatLogTime(log.serviceTime) }}</text>
-                    <text :class="['mgr-log-tag', log.status === 'REJECTED' ? 'mgr-log-tag-red' : log.status === 'APPROVED' ? 'mgr-log-tag-green' : '']">{{ logStatusName(log.status) }}</text>
+                <view class="detail-box-head detail-box-head-clickable" @click="mgrLogExpanded = !mgrLogExpanded">
+                  <view class="detail-box-head-left">
+                    <text class="detail-box-title">护理日志</text>
+                    <text class="mgr-meta">共 {{ detailOrderLogs.length }} 条</text>
                   </view>
-                  <text class="mgr-log-content">{{ log.content || '暂无内容' }}</text>
-                  <view class="mgr-log-foot">
-                    <text class="mgr-log-care">{{ log.careItems || '日常护理' }}{{ log.nurseName ? ' · ' + log.nurseName : '' }}</text>
-                    <text class="mgr-log-go">查看详情 ></text>
+                  <image class="detail-box-toggle-arrow" :class="{ expanded: mgrLogExpanded }" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+                </view>
+                <view v-if="mgrLogExpanded">
+                  <view v-if="detailOrderLogsLoading" class="empty-msg"><text class="empty-msg-text">加载中...</text></view>
+                  <view v-else-if="detailOrderLogs.length === 0" class="empty-msg"><text class="empty-msg-text">暂无护理日志</text></view>
+                  <view v-for="log in detailOrderLogs" :key="log.id" class="mgr-log-box" :class="log.isAbnormal ? 'mgr-log-abnormal' : ''" @click="openLogDetail(log)">
+                    <view class="mgr-log-head">
+                      <text class="mgr-log-time">{{ formatLogTime(log.serviceTime) }}</text>
+                      <text :class="['mgr-log-tag', log.status === 'REJECTED' ? 'mgr-log-tag-red' : log.status === 'APPROVED' ? 'mgr-log-tag-green' : '']">{{ logStatusName(log.status) }}</text>
+                    </view>
+                    <text class="mgr-log-content">{{ log.content || '暂无内容' }}</text>
+                    <view class="mgr-log-foot">
+                      <text class="mgr-log-care">{{ log.careItems || '日常护理' }}{{ log.nurseName ? ' · ' + log.nurseName : '' }}</text>
+                      <text class="mgr-log-go">查看详情 ></text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+
+              <!-- 用户评价 -->
+              <view class="detail-box" v-if="detailOrder.status === 'COMPLETED' && mgrOrderReviews.length > 0">
+                <view class="detail-box-head">
+                  <text class="detail-box-title">用户评价</text>
+                </view>
+                <view v-for="(rv, idx) in mgrOrderReviews" :key="rv.id" class="mgr-review-block" :class="{ 'mgr-review-block-border': idx > 0 }">
+                  <view class="mgr-review-head">
+                    <view class="mgr-review-type-row">
+                      <text class="mgr-review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
+                      <view class="mgr-review-stars">
+                        <text v-for="s in 5" :key="s" class="mgr-review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+                      </view>
+                      <text class="mgr-review-rating-label">{{ mgrRatingLabels[(rv.rating || 5) - 1] }}</text>
+                    </view>
+                    <text class="mgr-review-time">{{ formatLogTime(rv.createdAt) }}</text>
+                  </view>
+                  <text class="mgr-review-comment" v-if="rv.comment">{{ rv.comment }}</text>
+                  <view class="mgr-review-tags" v-if="rv.tags && rv.tags.length">
+                    <text v-for="tag in rv.tags" :key="tag" class="mgr-review-tag">{{ tag }}</text>
                   </view>
                 </view>
               </view>
@@ -1114,6 +1145,9 @@ const detailOrder = ref(null)
 const detailLog = ref(null)
 const detailOrderLogs = ref([])
 const detailOrderLogsLoading = ref(false)
+const mgrLogExpanded = ref(false)
+const mgrOrderReviews = ref([])
+const mgrRatingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
 const detailPreviousView = ref('ORDER_LIST')
 const nurseSearchQuery = ref('')
 
@@ -1121,6 +1155,14 @@ const nurseSearchQuery = ref('')
 const dispatchSearchKey = ref('')
 const dispatchStatusFilter = ref('ALL')
 const MANAGER_ORDER_STATUSES = 'PENDING_ASSIGN,WAITING_NURSE_ACCEPT,IN_SERVICE,COMPLETED,CANCELLED_USER_UNREFUNDED,CANCELLED_USER_REFUNDED,CANCELLED_NURSE'
+const dispatchTabScrolledEnd = ref(false)
+let maxDispatchTabScroll = 0
+const onDispatchTabScroll = (e) => {
+  const scrollLeft = e.detail.scrollLeft || 0
+  if (scrollLeft > maxDispatchTabScroll) maxDispatchTabScroll = scrollLeft
+  dispatchTabScrolledEnd.value = maxDispatchTabScroll > 0 && (maxDispatchTabScroll - scrollLeft < 10)
+}
+
 const dispatchTabs = [
   { key: 'ALL', label: '全部' },
   { key: 'PENDING_ASSIGN', label: '待指派' },
@@ -1609,10 +1651,13 @@ const mapLogItem = (l) => {
 const openOrderDetail = (order) => {
   detailOrder.value = order
   detailOrderLogs.value = []
+  mgrOrderReviews.value = []
+  mgrLogExpanded.value = false
   detailPreviousView.value = activeTab.value === 'dispatch' ? dispatchView.value : 'HOME'
   activeTab.value = 'dispatch'
   dispatchView.value = 'ORDER_DETAIL'
   loadDetailOrderLogs(order)
+  loadMgrOrderReviews(order.id)
 }
 
 const loadDetailOrderLogs = async (order) => {
@@ -1626,6 +1671,14 @@ const loadDetailOrderLogs = async (order) => {
     detailOrderLogs.value = []
   }
   detailOrderLogsLoading.value = false
+}
+
+const loadMgrOrderReviews = async (orderId) => {
+  if (!orderId) return
+  try {
+    const res = await get(`${API_BASE}/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
+    mgrOrderReviews.value = Array.isArray(res) ? res : []
+  } catch { mgrOrderReviews.value = [] }
 }
 
 const openLogDetail = (log) => {
@@ -1841,12 +1894,15 @@ const handleLogout = () => {
 
 .dispatch-tabs { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 8rpx; margin: 0; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06); }
 .dispatch-tab-pinned { flex-shrink: 0; margin-right: 4rpx; }
-.dispatch-tabs-scroll { flex: 1; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.dispatch-tabs-scroll::-webkit-scrollbar { display: none; }
-.dispatch-tabs-scroll > .dispatch-tab { flex: 0 0 33.33%; min-width: 0; }
+.dispatch-tabs-scroll { flex: 1; width: 0; white-space: nowrap; scrollbar-width: none; }
+.dispatch-tabs-scroll :deep(::-webkit-scrollbar) { display: none; }
+.dispatch-tabs-scroll-inner { display: inline-flex; }
+.dispatch-tabs-scroll-inner > .dispatch-tab { min-width: 160rpx; padding: 12rpx 24rpx; }
 .dispatch-tab { text-align: center; padding: 12rpx 16rpx; font-size: 22rpx; font-weight: 500; color: #6b7280; border-radius: 12rpx; white-space: nowrap; box-sizing: border-box; transition: all .2s; }
 .dispatch-tab:active { opacity: .7; }
 .dispatch-tab-active { color: #fff; background: rgb(98, 106, 237); box-shadow: 0 2rpx 8rpx rgba(98,106,237,0.3); font-weight: 600; }
+.dispatch-tab-arrow { width: 24rpx; height: 24rpx; flex-shrink: 0; opacity: 0.3; margin-left: 4rpx; transition: opacity 0.3s ease, transform 0.3s ease; }
+.dispatch-tab-arrow-hide { opacity: 0; transform: translateX(8rpx); pointer-events: none; }
 
 /* ========== Dispatch - Order Card ========== */
 .dispatch-list { flex: 1; height: calc(100vh - 280rpx); padding: 0 28rpx 24rpx; box-sizing: border-box; }
@@ -2203,4 +2259,24 @@ const handleLogout = () => {
 .list-footer::before, .list-footer::after { content: ''; flex: 1; height: 2rpx; background: linear-gradient(90deg, transparent, #e5e7eb); border-radius: 2rpx; }
 .list-footer::after { background: linear-gradient(90deg, #e5e7eb, transparent); }
 .footer-text { font-size: 22rpx; color: #c4c9d4; white-space: nowrap; letter-spacing: 2rpx; }
+
+/* ========== Collapsible Log & Review ========== */
+.detail-box-head-clickable { cursor: pointer; }
+.detail-box-head-left { display: flex; align-items: center; gap: 12rpx; flex: 1; }
+.detail-box-toggle-arrow { width: 28rpx; height: 28rpx; opacity: 0.35; flex-shrink: 0; transform: rotate(90deg); transition: transform 0.25s ease; }
+.detail-box-toggle-arrow.expanded { transform: rotate(270deg); }
+
+.mgr-review-block { padding-bottom: 20rpx; }
+.mgr-review-block-border { margin-top: 20rpx; padding-top: 20rpx; border-top: 2rpx solid #f3f4f6; }
+.mgr-review-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
+.mgr-review-type-row { display: flex; align-items: center; gap: 10rpx; }
+.mgr-review-type-tag { font-size: 20rpx; color: #ea580c; background: #fff7ed; padding: 2rpx 12rpx; border-radius: 8rpx; }
+.mgr-review-stars { display: flex; gap: 4rpx; }
+.mgr-review-star { font-size: 28rpx; color: #e5e7eb; }
+.mgr-review-star.active { color: #f59e0b; }
+.mgr-review-rating-label { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
+.mgr-review-time { font-size: 22rpx; color: #9ca3af; }
+.mgr-review-comment { font-size: 26rpx; color: #374151; line-height: 1.6; display: block; margin-bottom: 12rpx; }
+.mgr-review-tags { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.mgr-review-tag { font-size: 22rpx; color: #6b7280; background: #f3f4f6; padding: 6rpx 16rpx; border-radius: 8rpx; }
 </style>

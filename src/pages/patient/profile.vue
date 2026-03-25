@@ -16,17 +16,17 @@
 
     <!-- Stats 卡片（悬浮） -->
     <view class="stats-card">
-      <view class="stat-item" @click="goOrders">
+      <view class="stat-item" @click="goOrdersTab('PENDING_PAY')">
         <text class="stat-num">{{ stats.pendingPay }}</text>
         <text class="stat-label">待支付</text>
       </view>
       <view class="stat-divider"></view>
-      <view class="stat-item" @click="goOrders">
+      <view class="stat-item" @click="goOrdersTab('IN_SERVICE')">
         <text class="stat-num">{{ stats.inService }}</text>
         <text class="stat-label">服务中</text>
       </view>
       <view class="stat-divider"></view>
-      <view class="stat-item" @click="goOrders">
+      <view class="stat-item" @click="goOrdersTab('COMPLETED')">
         <text class="stat-num">{{ stats.completed }}</text>
         <text class="stat-label">已完成</text>
       </view>

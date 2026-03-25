@@ -1,25 +1,32 @@
 <template>
   <view class="container" v-if="order">
-    <!-- 状态区 -->
+    <!-- 状态区 — 无表情符号，参考护工端 -->
     <view class="status-banner" :style="bannerStyle">
-      <text class="status-icon">{{ getStatusIcon(order.status) }}</text>
       <text class="status-text">{{ getStatusText(order.status) }}</text>
     </view>
 
-    <!-- 订单信息 -->
+    <!-- 订单信息 — 参考护工端订单详情 -->
     <view class="card">
       <text class="card-title">订单信息</text>
       <view class="info-item">
         <text class="info-label">订单编号</text>
-        <text class="info-value">{{ order.orderNo }}</text>
+        <text class="info-value">{{ order.orderNo || order.id }}</text>
       </view>
       <view class="info-item">
-        <text class="info-label">医院</text>
-        <text class="info-value">{{ order.hospitalName }}</text>
+        <text class="info-label">服务项目</text>
+        <text class="info-value">{{ order.serviceName || '-' }}</text>
       </view>
       <view class="info-item">
-        <text class="info-label">服务套餐</text>
-        <text class="info-value">{{ order.serviceName }}</text>
+        <text class="info-label">所在医院</text>
+        <text class="info-value">{{ order.hospitalName || '-' }}</text>
+      </view>
+      <view class="info-item" v-if="order.departmentName || order.department || order.bedNumber">
+        <text class="info-label">科室床号</text>
+        <text class="info-value">{{ formatDeptBed(order) }}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">被照护人</text>
+        <text class="info-value">{{ formatPatientInfo(order) }}</text>
       </view>
       <view class="info-item">
         <text class="info-label">开始时间</text>
@@ -29,20 +36,30 @@
         <text class="info-label">结束时间</text>
         <text class="info-value">{{ formatDate(order.endDate) }}</text>
       </view>
-    </view>
+      <view class="info-item" v-if="order.days">
+        <text class="info-label">服务天数</text>
+        <text class="info-value">{{ order.days }} 天</text>
+      </view>
+      <view class="info-item" v-if="order.notes">
+        <text class="info-label">用户备注</text>
+        <text class="info-value condition">{{ order.notes }}</text>
+      </view>
 
-    <!-- 护工信息 -->
-    <view class="card" v-if="order.nurseName">
-      <text class="card-title">护工信息</text>
-      <view class="nurse-row">
-        <view class="nurse-avatar">
-          <text class="nurse-avatar-text">{{ order.nurseName[0] }}</text>
+      <!-- 护工信息 — 合并到订单信息卡片底部 -->
+      <view v-if="order.nurseName" class="nurse-section" @click="goNurseDetail">
+        <view class="nurse-row">
+          <view class="nurse-avatar">
+            <text class="nurse-avatar-text">{{ order.nurseName[0] }}</text>
+          </view>
+          <view class="nurse-info">
+            <text class="nurse-name">{{ order.nurseName }}</text>
+            <text class="nurse-phone">{{ order.nursePhone || '' }}</text>
+          </view>
+          <view class="nurse-action">
+            <text class="nurse-action-text">查看详情</text>
+            <image class="nurse-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+          </view>
         </view>
-        <view class="nurse-info">
-          <text class="nurse-name">{{ order.nurseName }}</text>
-          <text class="nurse-phone">{{ order.nursePhone || '联系护工' }}</text>
-        </view>
-        <view class="btn-contact" @click="showComingSoon('联系护工')">联系</view>
       </view>
     </view>
 
@@ -55,12 +72,68 @@
       </view>
     </view>
 
+    <!-- 服务日志 — 可收缩 -->
+    <view class="card" v-if="showServiceLog">
+      <view class="log-header" @click="logExpanded = !logExpanded">
+        <view class="log-header-left">
+          <text class="card-title no-border">服务日志</text>
+          <text class="log-count" v-if="logs.length">{{ logs.length }} 条</text>
+        </view>
+        <image
+          class="log-toggle-arrow"
+          :class="{ expanded: logExpanded }"
+          src="/static/manager/icon-arrow-right.png"
+          mode="aspectFit"
+        />
+      </view>
+      <view v-if="logExpanded">
+        <view v-if="logs.length === 0" class="empty-log">
+          <text class="empty-log-text">暂无护理日志</text>
+        </view>
+        <view v-else class="log-list">
+          <view v-for="log in logs" :key="log.id" class="log-item" @click="goLogDetail(log)">
+            <view class="log-item-head">
+              <text class="log-date">{{ formatDate(log.date || log.createdAt) }}</text>
+              <text class="log-type-tag">{{ getLogTag(log) }}</text>
+            </view>
+            <view class="log-body">
+              <text class="log-content">{{ log.content }}</text>
+              <image class="log-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 评价信息 — 已完成订单且有评价时展示 -->
+    <view class="card" v-if="order.status === 'COMPLETED' && reviews.length > 0">
+      <text class="card-title">服务评价</text>
+      <view v-for="(rv, idx) in reviews" :key="rv.id" class="review-block" :class="{ 'review-block-border': idx > 0 }">
+        <view class="review-head">
+          <view class="review-type-row">
+            <text class="review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
+            <view class="review-stars">
+              <text v-for="s in 5" :key="s" class="review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+            </view>
+            <text class="review-rating-label">{{ ratingLabels[(rv.rating || 5) - 1] }}</text>
+          </view>
+          <text class="review-time">{{ formatDate(rv.createdAt) }}</text>
+        </view>
+        <text class="review-comment" v-if="rv.comment">{{ rv.comment }}</text>
+        <view class="review-tags" v-if="rv.tags && rv.tags.length">
+          <text v-for="tag in rv.tags" :key="tag" class="review-tag">{{ tag }}</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 底部操作 -->
     <view class="bottom-bar">
       <view class="btn-home" @click="goHome">返回首页</view>
       <view v-if="order.status === 'PENDING_PAY'" class="btn-primary" @click="payOrder">去支付</view>
-      <view v-if="order.status === 'COMPLETED'" class="btn-primary" @click="reviewOrder">评价服务</view>
-      <view v-if="order.status === 'PENDING_PAY' || order.status === 'PENDING_ASSIGN' || order.status === 'WAITING_NURSE_ACCEPT' || order.status === 'PENDING_SERVICE'" class="btn-cancel" @click="cancelOrder">取消订单</view>
+      <view v-if="order.status === 'COMPLETED' && !order.hasReview" class="btn-primary" @click="reviewOrder">评价服务</view>
+      <view v-if="order.status === 'COMPLETED' && order.hasReview && !order.hasAppendReview" class="btn-append" @click="appendReview">追加评价</view>
+      <view v-if="order.status === 'COMPLETED' && order.hasReview && order.hasAppendReview" class="btn-reviewed">已评价</view>
+      <view v-if="canCancel" class="btn-cancel" @click="cancelOrder">取消订单</view>
     </view>
   </view>
 
@@ -71,18 +144,48 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { get, patch } from '../../utils/request.js'
 import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.js'
 
 const order = ref(null)
+const logs = ref([])
+const reviews = ref([])
 const loadError = ref('')
+const logExpanded = ref(false)
 let orderId = null
+
+const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
 
 onLoad((options) => {
   orderId = options.id
-  if (orderId) loadOrder()
-  else loadError.value = '参数错误'
+  if (orderId) {
+    loadOrder()
+    loadLogs()
+    loadReviews()
+  } else {
+    loadError.value = '参数错误'
+  }
+})
+
+onShow(() => {
+  if (orderId) {
+    loadOrder()
+    loadLogs()
+    loadReviews()
+  }
+})
+
+const showServiceLog = computed(() => {
+  if (!order.value) return false
+  const s = order.value.status
+  return s === 'IN_SERVICE' || s === 'COMPLETED'
+})
+
+const canCancel = computed(() => {
+  if (!order.value) return false
+  const s = order.value.status
+  return s === 'PENDING_PAY' || s === 'PENDING_ASSIGN' || s === 'WAITING_NURSE_ACCEPT' || s === 'PENDING_SERVICE'
 })
 
 const loadOrder = async () => {
@@ -95,12 +198,35 @@ const loadOrder = async () => {
   }
 }
 
+const loadLogs = async () => {
+  try {
+    const res = await get('/api/care/logs', { orderId }, { showLoading: false })
+    const data = res?.records || (Array.isArray(res) ? res : (res?.data || []))
+    logs.value = Array.isArray(data) ? data : []
+  } catch (e) {
+    logs.value = []
+  }
+}
+
+const loadReviews = async () => {
+  try {
+    const res = await get(`/api/care/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
+    reviews.value = Array.isArray(res) ? res : []
+  } catch (e) {
+    reviews.value = []
+  }
+}
+
 const payOrder = () => {
   uni.navigateTo({ url: `/pages/patient/payment?orderId=${orderId}` })
 }
 
 const reviewOrder = () => {
   uni.navigateTo({ url: `/pages/patient/review?orderId=${orderId}` })
+}
+
+const appendReview = () => {
+  uni.navigateTo({ url: `/pages/patient/review?orderId=${orderId}&type=APPEND` })
 }
 
 const cancelOrder = () => {
@@ -129,8 +255,17 @@ const goHome = () => {
   uni.switchTab({ url: '/pages/patient/index' })
 }
 
-const showComingSoon = (label) => {
-  uni.showToast({ title: `${label} 功能开发中`, icon: 'none' })
+const goNurseDetail = () => {
+  if (!order.value?.nurseId) {
+    uni.showToast({ title: '护工信息不完整', icon: 'none' })
+    return
+  }
+  uni.navigateTo({ url: `/pages/patient/nurse-detail?id=${order.value.nurseId}` })
+}
+
+const goLogDetail = (log) => {
+  if (!log?.id) return
+  uni.navigateTo({ url: `/pages/patient/service-log-detail?id=${log.id}` })
 }
 
 const getStatusText = (status) => getStatusLabel(status)
@@ -147,26 +282,35 @@ const formatDate = (dateStr) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const getStatusIcon = (status) => {
-  const map = {
-    PENDING_PAY: '💳',
-    PENDING_ASSIGN: '⏳',
-    WAITING_NURSE_ACCEPT: '🧑‍⚕️',
-    PENDING_SERVICE: '🕒',
-    IN_SERVICE: '🏥',
-    COMPLETED: '🎉',
-    CANCELLED_USER_UNREFUNDED: '❌',
-    CANCELLED_USER_REFUNDED: '💸',
-    CANCELLED_NURSE: '↩️'
+const formatDeptBed = (item) => {
+  const dept = item?.departmentName || item?.department || '-'
+  const bed = item?.bedNumber || '-'
+  return `${dept} / ${bed}床`
+}
+
+const formatPatientInfo = (item) => {
+  const name = item?.patientName || item?.userName || '—'
+  const gender = item?.patientGender
+  const age = item?.patientAge
+  let info = name
+  if (gender) info += ` · ${gender}`
+  if (age) info += ` · ${age}岁`
+  return info
+}
+
+const getLogTag = (log) => {
+  if (log?.careItems) {
+    const items = String(log.careItems).split(/[、,，]/).map(i => i.trim()).filter(Boolean)
+    if (items.length > 0) return items[0]
   }
-  return map[status] || '📋'
+  return log?.type || '日常记录'
 }
 </script>
 
 <style scoped>
 .container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: #f4f6fb;
   padding-bottom: 160rpx;
 }
 
@@ -178,12 +322,6 @@ const getStatusIcon = (status) => {
   background: linear-gradient(135deg, #FF6B35, #e85d2a);
 }
 
-
-.status-icon {
-  font-size: 80rpx;
-  margin-bottom: 16rpx;
-}
-
 .status-text {
   font-size: 36rpx;
   font-weight: bold;
@@ -193,9 +331,9 @@ const getStatusIcon = (status) => {
 .card {
   background: #fff;
   margin: 16rpx 24rpx;
-  border-radius: 16rpx;
+  border-radius: 20rpx;
   padding: 28rpx;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4rpx 16rpx rgba(31, 41, 55, 0.06);
 }
 
 .card-title {
@@ -205,34 +343,53 @@ const getStatusIcon = (status) => {
   color: #333;
   margin-bottom: 20rpx;
   padding-bottom: 16rpx;
-  border-bottom: 2rpx solid #f5f5f5;
+  border-bottom: 2rpx solid #f3f4f6;
+}
+
+.card-title.no-border {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .info-item {
   display: flex;
   padding: 14rpx 0;
-  border-bottom: 2rpx solid #f5f5f5;
+  border-bottom: 2rpx solid #f9fafb;
 }
 
 .info-item:last-child { border-bottom: none; }
 
 .info-label {
-  font-size: 28rpx;
-  color: #999;
-  width: 160rpx;
+  font-size: 26rpx;
+  color: #9ca3af;
+  width: 150rpx;
   flex-shrink: 0;
 }
 
 .info-value {
-  font-size: 28rpx;
-  color: #333;
+  font-size: 26rpx;
+  color: #374151;
   flex: 1;
+  text-align: right;
+}
+
+.info-value.condition {
+  text-align: right;
+  line-height: 1.6;
 }
 
 .info-value.price {
   font-size: 36rpx;
   font-weight: bold;
   color: #f5222d;
+}
+
+/* 护工信息 — 嵌入订单信息卡片底部 */
+.nurse-section {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid #f3f4f6;
 }
 
 .nurse-row {
@@ -275,14 +432,213 @@ const getStatusIcon = (status) => {
   color: #999;
 }
 
-.btn-contact {
-  padding: 14rpx 28rpx;
-  background: #f0f2ff;
-  color: #FF6B35;
-  border-radius: 8rpx;
-  font-size: 26rpx;
+.nurse-action {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
 }
 
+.nurse-action-text {
+  font-size: 24rpx;
+  color: #FF6B35;
+}
+
+.nurse-arrow {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.5;
+}
+
+.nurse-section:active {
+  background: #fafafa;
+  border-radius: 12rpx;
+}
+
+/* 服务日志 */
+.log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.log-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex: 1;
+}
+
+.log-toggle-arrow {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.35;
+  flex-shrink: 0;
+  transform: rotate(90deg);
+  transition: transform 0.25s ease;
+}
+
+.log-toggle-arrow.expanded {
+  transform: rotate(270deg);
+}
+
+.log-count {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.empty-log {
+  text-align: center;
+  padding: 32rpx 0;
+}
+
+.empty-log-text {
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  margin-top: 16rpx;
+}
+
+.log-item {
+  padding: 16rpx;
+  background: #f9fafb;
+  border-radius: 12rpx;
+}
+
+.log-item:active { background: #f3f4f6; }
+
+.log-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10rpx;
+}
+
+.log-date {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.log-type-tag {
+  font-size: 20rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 16rpx;
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.log-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.log-content {
+  font-size: 24rpx;
+  color: #6b7280;
+  line-height: 1.6;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-arrow {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  opacity: 0.35;
+  margin-left: 12rpx;
+}
+
+/* 评价信息 */
+.review-block {
+  padding-bottom: 20rpx;
+}
+
+.review-block-border {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid #f3f4f6;
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.review-type-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.review-type-tag {
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  background: #fff7ed;
+  color: #ea580c;
+  font-weight: 600;
+}
+
+.review-stars {
+  display: flex;
+  gap: 2rpx;
+}
+
+.review-star {
+  font-size: 28rpx;
+  color: #e0e0e0;
+}
+
+.review-star.active {
+  color: #faad14;
+}
+
+.review-rating-label {
+  font-size: 22rpx;
+  color: #FF6B35;
+  font-weight: 600;
+  margin-left: 4rpx;
+}
+
+.review-time {
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.review-comment {
+  display: block;
+  font-size: 26rpx;
+  color: #374151;
+  line-height: 1.7;
+  margin-bottom: 12rpx;
+}
+
+.review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.review-tag {
+  font-size: 22rpx;
+  padding: 6rpx 16rpx;
+  background: #f3f4f6;
+  color: #6b7280;
+  border-radius: 6rpx;
+}
+
+/* 底部操作栏 */
 .bottom-bar {
   position: fixed;
   bottom: 0;
@@ -317,6 +673,29 @@ const getStatusIcon = (status) => {
   border-radius: 12rpx;
   font-size: 30rpx;
   font-weight: bold;
+}
+
+.btn-append {
+  flex: 1;
+  background: #fff;
+  border: 2rpx solid #FF6B35;
+  color: #FF6B35;
+  text-align: center;
+  padding: 26rpx;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.btn-reviewed {
+  flex: 1;
+  background: #f3f4f6;
+  color: #9ca3af;
+  text-align: center;
+  padding: 26rpx;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  font-weight: 500;
 }
 
 .btn-cancel {

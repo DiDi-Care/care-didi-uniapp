@@ -78,6 +78,18 @@
       }
     },
     {
+      "path": "pages/patient/nurse-detail",
+      "style": {
+        "navigationBarTitleText": "护工详情"
+      }
+    },
+    {
+      "path": "pages/patient/service-log-detail",
+      "style": {
+        "navigationBarTitleText": "服务日志详情"
+      }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "邦家优护 首页"
