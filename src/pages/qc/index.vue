@@ -507,9 +507,12 @@
                   <view class="qc-review-type-row">
                     <text class="qc-review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
                     <view class="qc-review-stars">
-                      <text v-for="s in 5" :key="s" class="qc-review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+                      <view v-for="s in 5" :key="s" class="qc-review-star-wrap">
+                        <view class="qc-review-star-half qc-review-star-half-l"><text class="qc-review-star-c" :class="{ active: (rv.rating || 5) >= s - 0.5 }">★</text></view>
+                        <view class="qc-review-star-half qc-review-star-half-r"><text class="qc-review-star-c" :class="{ active: (rv.rating || 5) >= s }">★</text></view>
+                      </view>
                     </view>
-                    <text class="qc-review-rating-label">{{ qcRatingLabels[(rv.rating || 5) - 1] }}</text>
+                    <text class="qc-review-rating-label">{{ getQcReviewRatingLabel(rv.rating || 5) }}</text>
                   </view>
                   <text class="qc-review-time">{{ formatDateTime(rv.createdAt) }}</text>
                 </view>
@@ -1040,6 +1043,17 @@ const orderDetailLogsLoading = ref(false)
 const orderLogExpanded = ref(false)
 const orderDetailReviews = ref([])
 const qcRatingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
+const getQcReviewRatingLabel = (r) => {
+  if (r <= 1) return '非常差'
+  if (r <= 1.5) return '差'
+  if (r <= 2) return '较差'
+  if (r <= 2.5) return '不太满意'
+  if (r <= 3) return '一般'
+  if (r <= 3.5) return '还行'
+  if (r <= 4) return '满意'
+  if (r <= 4.5) return '很满意'
+  return '非常满意'
+}
 const wsStats = ref({ monthlyAuditCount: 0, approvedCount: 0, rejectedCount: 0, passRate: 0, pendingCount: 0 })
 const previousView = ref('main')
 
@@ -1990,9 +2004,14 @@ const logout = () => {
 .qc-review-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
 .qc-review-type-row { display: flex; align-items: center; gap: 10rpx; }
 .qc-review-type-tag { font-size: 20rpx; color: #ea580c; background: #fff7ed; padding: 2rpx 12rpx; border-radius: 8rpx; }
-.qc-review-stars { display: flex; gap: 4rpx; }
-.qc-review-star { font-size: 28rpx; color: #e5e7eb; }
-.qc-review-star.active { color: #f59e0b; }
+.qc-review-stars { display: flex; gap: 2rpx; }
+.qc-review-star-wrap { position: relative; width: 28rpx; height: 28rpx; }
+.qc-review-star-half { position: absolute; top: 0; height: 100%; overflow: hidden; }
+.qc-review-star-half-l { left: 0; width: 50%; }
+.qc-review-star-half-r { right: 0; width: 50%; }
+.qc-review-star-half-r .qc-review-star-c { margin-left: -100%; }
+.qc-review-star-c { font-size: 28rpx; color: #e5e7eb; display: block; width: 28rpx; line-height: 1; }
+.qc-review-star-c.active { color: #f59e0b; }
 .qc-review-rating-label { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
 .qc-review-time { font-size: 22rpx; color: #9ca3af; }
 .qc-review-comment { font-size: 26rpx; color: #374151; line-height: 1.6; display: block; margin-bottom: 12rpx; }

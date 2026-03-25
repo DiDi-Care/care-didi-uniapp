@@ -24,19 +24,20 @@
       </view>
     </view>
 
-    <!-- 评分 -->
+    <!-- 评分（支持半星） -->
     <view class="rating-section">
       <text class="section-title">{{ isAppend ? '追评评分' : '服务评分' }}</text>
       <view class="stars">
-        <text
-          v-for="i in 5"
-          :key="i"
-          class="star"
-          :class="{ active: i <= rating }"
-          @click="rating = i"
-        >★</text>
+        <view v-for="i in 5" :key="i" class="star-wrap">
+          <view class="star-half star-half-left" @click="rating = i - 0.5">
+            <text class="star-char" :class="{ active: rating >= i - 0.5 }">★</text>
+          </view>
+          <view class="star-half star-half-right" @click="rating = i">
+            <text class="star-char" :class="{ active: rating >= i }">★</text>
+          </view>
+        </view>
       </view>
-      <text class="rating-label">{{ ratingLabels[rating - 1] }}</text>
+      <text class="rating-label">{{ getRatingLabel(rating) }}</text>
     </view>
 
     <!-- 评价内容 -->
@@ -89,6 +90,17 @@ const initialReview = ref(null)
 let orderId = null
 
 const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
+const getRatingLabel = (r) => {
+  if (r <= 1) return '非常差'
+  if (r <= 1.5) return '差'
+  if (r <= 2) return '较差'
+  if (r <= 2.5) return '不太满意'
+  if (r <= 3) return '一般'
+  if (r <= 3.5) return '还行'
+  if (r <= 4) return '满意'
+  if (r <= 4.5) return '很满意'
+  return '非常满意'
+}
 const quickTags = ['服务专业', '态度好', '耐心细致', '技术娴熟', '准时到达', '沟通顺畅']
 
 onLoad((options) => {
@@ -307,12 +319,42 @@ const submitReview = async () => {
   margin-bottom: 16rpx;
 }
 
-.star {
-  font-size: 60rpx;
-  color: #e0e0e0;
+.star-wrap {
+  position: relative;
+  width: 64rpx;
+  height: 64rpx;
 }
 
-.star.active {
+.star-half {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.star-half-left {
+  left: 0;
+  width: 50%;
+}
+
+.star-half-right {
+  right: 0;
+  width: 50%;
+}
+
+.star-half-right .star-char {
+  margin-left: -100%;
+}
+
+.star-char {
+  font-size: 64rpx;
+  color: #e0e0e0;
+  display: block;
+  width: 64rpx;
+  line-height: 1;
+}
+
+.star-char.active {
   color: #faad14;
 }
 

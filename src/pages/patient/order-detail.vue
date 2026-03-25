@@ -113,9 +113,12 @@
           <view class="review-type-row">
             <text class="review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
             <view class="review-stars">
-              <text v-for="s in 5" :key="s" class="review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+              <view v-for="s in 5" :key="s" class="review-star-wrap">
+                <view class="review-star-half review-star-half-l"><text class="review-star-c" :class="{ active: (rv.rating || 5) >= s - 0.5 }">★</text></view>
+                <view class="review-star-half review-star-half-r"><text class="review-star-c" :class="{ active: (rv.rating || 5) >= s }">★</text></view>
+              </view>
             </view>
-            <text class="review-rating-label">{{ ratingLabels[(rv.rating || 5) - 1] }}</text>
+            <text class="review-rating-label">{{ getReviewRatingLabel(rv.rating || 5) }}</text>
           </view>
           <text class="review-time">{{ formatDate(rv.createdAt) }}</text>
         </view>
@@ -156,6 +159,17 @@ const logExpanded = ref(false)
 let orderId = null
 
 const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
+const getReviewRatingLabel = (r) => {
+  if (r <= 1) return '非常差'
+  if (r <= 1.5) return '差'
+  if (r <= 2) return '较差'
+  if (r <= 2.5) return '不太满意'
+  if (r <= 3) return '一般'
+  if (r <= 3.5) return '还行'
+  if (r <= 4) return '满意'
+  if (r <= 4.5) return '很满意'
+  return '非常满意'
+}
 
 onLoad((options) => {
   orderId = options.id
@@ -595,12 +609,42 @@ const getLogTag = (log) => {
   gap: 2rpx;
 }
 
-.review-star {
-  font-size: 28rpx;
-  color: #e0e0e0;
+.review-star-wrap {
+  position: relative;
+  width: 28rpx;
+  height: 28rpx;
 }
 
-.review-star.active {
+.review-star-half {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.review-star-half-l {
+  left: 0;
+  width: 50%;
+}
+
+.review-star-half-r {
+  right: 0;
+  width: 50%;
+}
+
+.review-star-half-r .review-star-c {
+  margin-left: -100%;
+}
+
+.review-star-c {
+  font-size: 28rpx;
+  color: #e0e0e0;
+  display: block;
+  width: 28rpx;
+  line-height: 1;
+}
+
+.review-star-c.active {
   color: #faad14;
 }
 

@@ -100,26 +100,6 @@
       </view>
     </view>
 
-    <!-- 用户评价 — 已完成订单且有评价时展示 -->
-    <view class="card" v-if="order.status === 'COMPLETED' && reviews.length > 0">
-      <text class="card-title">用户评价</text>
-      <view v-for="(rv, idx) in reviews" :key="rv.id" class="review-block" :class="{ 'review-block-border': idx > 0 }">
-        <view class="review-head">
-          <view class="review-type-row">
-            <text class="review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
-            <view class="review-stars">
-              <text v-for="s in 5" :key="s" class="review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
-            </view>
-            <text class="review-rating-label">{{ ratingLabels[(rv.rating || 5) - 1] }}</text>
-          </view>
-          <text class="review-time">{{ formatDate(rv.createdAt) }}</text>
-        </view>
-        <text class="review-comment" v-if="rv.comment">{{ rv.comment }}</text>
-        <view class="review-tags" v-if="rv.tags && rv.tags.length">
-          <text v-for="tag in rv.tags" :key="tag" class="review-tag">{{ tag }}</text>
-        </view>
-      </view>
-    </view>
   </view>
 
   <view v-else class="loading-page">
@@ -155,10 +135,8 @@ import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.j
 
 const order = ref(null)
 const logs = ref([])
-const reviews = ref([])
 const loadError = ref('')
 const logExpanded = ref(false)
-const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
 const actionLoading = ref(false)
 const completeFlag = ref({ hasAnyLog: false, hasApprovedLog: false, hasPendingAuditLog: false, hasPendingTasks: false })
 let orderId = null
@@ -173,7 +151,6 @@ onLoad((options) => {
     loadOrder()
     loadLogs()
     loadCompleteFlag()
-    loadReviews()
   } else {
     loadError.value = '参数错误'
   }
@@ -184,7 +161,6 @@ onShow(() => {
     loadOrder()
     loadLogs()
     loadCompleteFlag()
-    loadReviews()
   }
 })
 
@@ -216,15 +192,6 @@ const loadLogs = async () => {
     logs.value = Array.isArray(res) ? res : (res?.data || [])
   } catch (e) {
     logs.value = []
-  }
-}
-
-const loadReviews = async () => {
-  try {
-    const res = await get(`/api/care/reviews/order/${orderId}`, {}, { showLoading: false, showError: false })
-    reviews.value = Array.isArray(res) ? res : []
-  } catch {
-    reviews.value = []
   }
 }
 
@@ -712,82 +679,4 @@ const getLogHeadTag = (log) => {
   color: #9ca3af;
 }
 
-/* 用户评价 */
-.review-block {
-  padding-bottom: 20rpx;
-}
-
-.review-block-border {
-  margin-top: 20rpx;
-  padding-top: 20rpx;
-  border-top: 2rpx solid #f3f4f6;
-}
-
-.review-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12rpx;
-}
-
-.review-type-row {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.review-type-tag {
-  font-size: 20rpx;
-  color: #ea580c;
-  background: #fff7ed;
-  padding: 2rpx 12rpx;
-  border-radius: 8rpx;
-}
-
-.review-stars {
-  display: flex;
-  gap: 4rpx;
-}
-
-.review-star {
-  font-size: 28rpx;
-  color: #e5e7eb;
-}
-
-.review-star.active {
-  color: #f59e0b;
-}
-
-.review-rating-label {
-  font-size: 22rpx;
-  color: #f59e0b;
-  font-weight: 600;
-}
-
-.review-time {
-  font-size: 22rpx;
-  color: #9ca3af;
-}
-
-.review-comment {
-  font-size: 26rpx;
-  color: #374151;
-  line-height: 1.6;
-  display: block;
-  margin-bottom: 12rpx;
-}
-
-.review-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-.review-tag {
-  font-size: 22rpx;
-  color: #6b7280;
-  background: #f3f4f6;
-  padding: 6rpx 16rpx;
-  border-radius: 8rpx;
-}
 </style>

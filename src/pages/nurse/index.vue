@@ -225,6 +225,7 @@ async function loadNurseStats() {
   serviceHours.value = Number(stats.serviceHours || 0)
   todayIncome.value = Number(stats.todayIncome || 0).toFixed(2)
   monthIncome.value = Number(stats.monthIncome || 0).toFixed(2)
+  if (stats.rating != null) nurseRating.value = Number(stats.rating)
 }
 
 async function loadLogBadge() {

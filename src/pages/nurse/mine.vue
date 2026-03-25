@@ -8,7 +8,7 @@
             <text class="name">{{ nurseName }}，{{ greeting }}！</text>
             <view class="score-chip">
               <text class="score-star">★</text>
-              <text class="score-text">{{ nurseScore.toFixed(0) }} 分</text>
+              <text class="score-text">{{ nurseScore.toFixed(1) }} 分</text>
             </view>
           </view>
           <view class="balance-box" @click="go('/pages/nurse/wallet')">
@@ -100,6 +100,7 @@ async function loadNurseStats() {
   todayIncome.value = Number(stats.todayIncome || 0).toFixed(2)
   monthIncome.value = Number(stats.monthIncome || 0).toFixed(2)
   balance.value = Number(stats.balance || 0).toFixed(2)
+  if (stats.rating != null) nurseScore.value = Number(stats.rating)
 }
 
 function go(url) {

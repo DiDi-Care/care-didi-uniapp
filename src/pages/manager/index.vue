@@ -435,9 +435,12 @@
                     <view class="mgr-review-type-row">
                       <text class="mgr-review-type-tag" v-if="rv.type === 'APPEND'">追评</text>
                       <view class="mgr-review-stars">
-                        <text v-for="s in 5" :key="s" class="mgr-review-star" :class="{ active: s <= (rv.rating || 5) }">★</text>
+                        <view v-for="s in 5" :key="s" class="mgr-review-star-wrap">
+                          <view class="mgr-review-star-half mgr-review-star-half-l"><text class="mgr-review-star-c" :class="{ active: (rv.rating || 5) >= s - 0.5 }">★</text></view>
+                          <view class="mgr-review-star-half mgr-review-star-half-r"><text class="mgr-review-star-c" :class="{ active: (rv.rating || 5) >= s }">★</text></view>
+                        </view>
                       </view>
-                      <text class="mgr-review-rating-label">{{ mgrRatingLabels[(rv.rating || 5) - 1] }}</text>
+                      <text class="mgr-review-rating-label">{{ getMgrReviewRatingLabel(rv.rating || 5) }}</text>
                     </view>
                     <text class="mgr-review-time">{{ formatLogTime(rv.createdAt) }}</text>
                   </view>
@@ -1148,6 +1151,17 @@ const detailOrderLogsLoading = ref(false)
 const mgrLogExpanded = ref(false)
 const mgrOrderReviews = ref([])
 const mgrRatingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
+const getMgrReviewRatingLabel = (r) => {
+  if (r <= 1) return '非常差'
+  if (r <= 1.5) return '差'
+  if (r <= 2) return '较差'
+  if (r <= 2.5) return '不太满意'
+  if (r <= 3) return '一般'
+  if (r <= 3.5) return '还行'
+  if (r <= 4) return '满意'
+  if (r <= 4.5) return '很满意'
+  return '非常满意'
+}
 const detailPreviousView = ref('ORDER_LIST')
 const nurseSearchQuery = ref('')
 
@@ -2271,9 +2285,14 @@ const handleLogout = () => {
 .mgr-review-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
 .mgr-review-type-row { display: flex; align-items: center; gap: 10rpx; }
 .mgr-review-type-tag { font-size: 20rpx; color: #ea580c; background: #fff7ed; padding: 2rpx 12rpx; border-radius: 8rpx; }
-.mgr-review-stars { display: flex; gap: 4rpx; }
-.mgr-review-star { font-size: 28rpx; color: #e5e7eb; }
-.mgr-review-star.active { color: #f59e0b; }
+.mgr-review-stars { display: flex; gap: 2rpx; }
+.mgr-review-star-wrap { position: relative; width: 28rpx; height: 28rpx; }
+.mgr-review-star-half { position: absolute; top: 0; height: 100%; overflow: hidden; }
+.mgr-review-star-half-l { left: 0; width: 50%; }
+.mgr-review-star-half-r { right: 0; width: 50%; }
+.mgr-review-star-half-r .mgr-review-star-c { margin-left: -100%; }
+.mgr-review-star-c { font-size: 28rpx; color: #e5e7eb; display: block; width: 28rpx; line-height: 1; }
+.mgr-review-star-c.active { color: #f59e0b; }
 .mgr-review-rating-label { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
 .mgr-review-time { font-size: 22rpx; color: #9ca3af; }
 .mgr-review-comment { font-size: 26rpx; color: #374151; line-height: 1.6; display: block; margin-bottom: 12rpx; }
