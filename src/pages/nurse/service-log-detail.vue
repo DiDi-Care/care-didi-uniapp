@@ -120,7 +120,7 @@
           </view>
           <view class="audit-row">
             <text class="audit-label">审核人</text>
-            <text class="audit-value">{{ log.auditorName || '质检员' }}</text>
+            <text class="audit-value">{{ log.auditorName || '-' }}</text>
           </view>
           <view class="audit-row">
             <text class="audit-label">审核时间</text>
@@ -154,7 +154,7 @@
             </view>
             <text class="task-content">{{ task.content }}</text>
             <view class="task-footer">
-              <text class="task-inspector-text">质检员：{{ task.inspectorName || '质检员' }}</text>
+              <text class="task-inspector-text">质检员：{{ task.inspectorName || '-' }}</text>
               <text class="task-time">{{ formatDateTime(task.createdAt) }}</text>
             </view>
             <view v-if="task.serviceItem" class="task-meta-row">

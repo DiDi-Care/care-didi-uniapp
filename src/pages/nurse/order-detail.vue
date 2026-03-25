@@ -74,14 +74,18 @@
         <text class="empty-log-text">暂无护理日志</text>
       </view>
       <view v-else class="log-list">
-        <view v-for="log in logs" :key="log.id" class="log-item">
+        <view v-for="log in logs" :key="log.id" class="log-item log-item-clickable" @click="goLogDetail(log)">
+          <view v-if="log.pendingTaskCount > 0" class="log-badge">{{ log.pendingTaskCount > 99 ? '99+' : log.pendingTaskCount }}</view>
           <view class="log-item-head">
             <text class="log-date">{{ formatDate(log.date || log.createdAt) }}</text>
             <text :class="['log-type-tag', log.status === 'ABNORMAL' ? 'log-abnormal' : '']">
               {{ getLogHeadTag(log) }}
             </text>
           </view>
-          <text class="log-content">{{ log.content }}</text>
+          <view class="log-body">
+            <text class="log-content">{{ log.content }}</text>
+            <image class="log-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
     </view>
@@ -101,13 +105,13 @@
     </template>
 
     <template v-else-if="order.status === 'IN_SERVICE'">
-      <template v-if="canCompleteService(order)">
-        <view class="btn-success" :class="{ disabled: actionLoading }" @click="handleCompleteService">完成服务</view>
-        <view class="btn-primary" :class="{ disabled: actionLoading }" @click="goWriteLog">添加护理日志</view>
-      </template>
-      <template v-else>
-        <view class="btn-primary" :class="{ disabled: actionLoading }" @click="goWriteLog">添加护理日志</view>
-      </template>
+      <view
+        v-if="completeFlag.hasAnyLog"
+        class="btn-success"
+        :class="{ disabled: !completeFlag.hasApprovedLog || completeFlag.hasPendingTasks || actionLoading }"
+        @click="handleCompleteService"
+      >{{ completeButtonLabel }}</view>
+      <view class="btn-primary" :class="{ disabled: actionLoading }" @click="goWriteLog">添加护理日志</view>
     </template>
   </view>
 </template>
@@ -122,6 +126,7 @@ const order = ref(null)
 const logs = ref([])
 const loadError = ref('')
 const actionLoading = ref(false)
+const completeFlag = ref({ hasAnyLog: false, hasApprovedLog: false, hasPendingAuditLog: false, hasPendingTasks: false })
 let orderId = null
 let fromPage = 'home'
 let fromStatus = 'ALL'
@@ -133,6 +138,7 @@ onLoad((options) => {
   if (orderId) {
     loadOrder()
     loadLogs()
+    loadCompleteFlag()
   } else {
     loadError.value = '参数错误'
   }
@@ -142,12 +148,20 @@ onShow(() => {
   if (orderId) {
     loadOrder()
     loadLogs()
+    loadCompleteFlag()
   }
 })
 
 const bannerStyle = computed(() => {
   const c = getStatusBorderColor(order.value?.status)
   return { background: `linear-gradient(135deg, ${c}, ${c}dd)` }
+})
+
+const completeButtonLabel = computed(() => {
+  const f = completeFlag.value
+  if (f.hasPendingTasks) return '有待整改任务'
+  if (!f.hasApprovedLog) return '待审核'
+  return '完成服务'
 })
 
 const loadOrder = async () => {
@@ -167,6 +181,20 @@ const loadLogs = async () => {
   } catch (e) {
     logs.value = []
   }
+}
+
+const loadCompleteFlag = async () => {
+  try {
+    const res = await get(`/api/care/orders/${orderId}/complete-check`, {}, { showLoading: false, showError: false })
+    if (res && typeof res === 'object') {
+      completeFlag.value = {
+        hasAnyLog: !!res.hasAnyLog,
+        hasApprovedLog: !!res.hasApprovedLog,
+        hasPendingAuditLog: !!res.hasPendingAuditLog,
+        hasPendingTasks: !!res.hasPendingTasks
+      }
+    }
+  } catch (e) {}
 }
 
 const goBack = () => {
@@ -225,6 +253,14 @@ const handleReject = async () => {
 
 const handleCompleteService = async () => {
   if (!orderId || actionLoading.value) return
+  if (!completeFlag.value.hasApprovedLog) {
+    uni.showToast({ title: '护理日志待审核中，请等待质检员审核', icon: 'none' })
+    return
+  }
+  if (completeFlag.value.hasPendingTasks) {
+    uni.showToast({ title: '存在未完成的质检整改任务，请先处理', icon: 'none' })
+    return
+  }
 
   const confirmRes = await new Promise(resolve => {
     uni.showModal({
@@ -248,11 +284,6 @@ const handleCompleteService = async () => {
   } finally {
     actionLoading.value = false
   }
-}
-
-const canCompleteService = (item) => {
-  // 只要已开始服务，就允许手动完成（支持提前完成）
-  return !!item && ['IN_SERVICE', 'ACTIVE'].includes(item.status)
 }
 
 const getStatusText = (status) => getStatusLabel(status)
@@ -289,6 +320,11 @@ const splitCareItems = (careItems) => {
     .split(/[、,，]/)
     .map(i => i.trim())
     .filter(Boolean)
+}
+
+const goLogDetail = (log) => {
+  if (!log?.id) return
+  uni.navigateTo({ url: `/pages/nurse/service-log-detail?id=${log.id}` })
 }
 
 const getLogHeadTag = (log) => {
@@ -451,9 +487,29 @@ const getLogHeadTag = (log) => {
 }
 
 .log-item {
+  position: relative;
   padding: 16rpx;
   background: #f9fafb;
   border-radius: 12rpx;
+}
+.log-item-clickable:active { background: #f3f4f6; }
+.log-body { display: flex; align-items: center; justify-content: space-between; }
+.log-arrow { width: 28rpx; height: 28rpx; flex-shrink: 0; opacity: 0.35; }
+.log-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -6rpx;
+  min-width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  padding: 0 10rpx;
+  background: #ef4444;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 700;
+  border-radius: 999rpx;
+  text-align: center;
+  z-index: 1;
 }
 
 .log-item-head {
@@ -562,13 +618,16 @@ const getLogHeadTag = (log) => {
   font-size: 28rpx;
   font-weight: 700;
   border: 1rpx solid #86efac;
+  white-space: nowrap;
 }
 
 .btn-primary.disabled,
-.btn-danger.disabled,
-.btn-success.disabled {
+.btn-danger.disabled {
   opacity: 0.6;
   pointer-events: none;
+}
+.btn-success.disabled {
+  opacity: 0.6;
 }
 
 .loading-page {

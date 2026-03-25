@@ -145,16 +145,14 @@
             <text class="start-service-btn-text">开始服务</text>
           </view>
           <template v-else>
-            <view
-              v-if="canCompleteService(item)"
-              class="service-double-row"
-            >
+            <view class="service-double-row">
               <view
+                v-if="item.hasAnyLog"
                 class="finish-service-btn"
-                :class="{ disabled: handlingOrderId === item.id }"
+                :class="{ disabled: !item.hasApprovedLog || item.hasPendingTasks || handlingOrderId === item.id }"
                 @click.stop="handleCompleteService(item)"
               >
-                <text class="finish-service-btn-text">完成服务</text>
+                <text class="finish-service-btn-text">{{ getCompleteLabel(item) }}</text>
               </view>
               <view
                 class="write-log-btn"
@@ -162,13 +160,6 @@
               >
                 <text class="write-log-btn-text">添加护理日志</text>
               </view>
-            </view>
-            <view
-              v-else
-              class="write-log-btn"
-              @click.stop="go(`/pages/nurse/service-log-add?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
-            >
-              <text class="write-log-btn-text">添加护理日志</text>
             </view>
           </template>
         </view>
@@ -203,8 +194,7 @@ const displayNurseName = computed(() => {
   return name || '李阿姨'
 })
 
-onMounted(async () => {
-  loading.value = true
+onMounted(() => {
   const raw = uni.getStorageSync('userInfo')
   if (raw) {
     try {
@@ -213,13 +203,13 @@ onMounted(async () => {
       nurseRating.value = Number(u.nurseRating || 4.9)
     } catch (e) {}
   }
-  await loadOrders()
-  await loadNurseStats()
-  loading.value = false
 })
 
-onShow(() => {
-  loadLogBadge()
+onShow(async () => {
+  loading.value = true
+  await loadOrders()
+  await Promise.all([loadNurseStats(), loadLogBadge()])
+  loading.value = false
 })
 
 async function loadOrders() {
@@ -305,8 +295,22 @@ async function handleStartService(item) {
   }
 }
 
+function getCompleteLabel(item) {
+  if (item.hasPendingTasks) return '有待整改任务'
+  if (!item.hasApprovedLog) return '待审核'
+  return '完成服务'
+}
+
 async function handleCompleteService(item) {
   if (!item?.id || handlingOrderId.value) return
+  if (!item.hasApprovedLog) {
+    uni.showToast({ title: '护理日志待审核中，请等待质检员审核', icon: 'none' })
+    return
+  }
+  if (item.hasPendingTasks) {
+    uni.showToast({ title: '存在未完成的质检整改任务，请先处理', icon: 'none' })
+    return
+  }
 
   const confirmRes = await new Promise(resolve => {
     uni.showModal({
@@ -329,11 +333,6 @@ async function handleCompleteService(item) {
   } finally {
     handlingOrderId.value = ''
   }
-}
-
-function canCompleteService(item) {
-  // 只要已开始服务，就允许手动完成（支持提前完成）
-  return !!item && ['IN_SERVICE', 'ACTIVE'].includes(item.status)
 }
 
 function go(url) {
@@ -507,7 +506,7 @@ function formatPatientMeta(item) {
   border: 1rpx solid #86efac;
 }
 .finish-service-btn-text { color: #166534; font-size: 28rpx; font-weight: 700; }
-.finish-service-btn.disabled { opacity: 0.55; pointer-events: none; }
+.finish-service-btn.disabled { opacity: 0.55; }
 .write-log-btn {
   flex: 1;
   background: linear-gradient(135deg, #f59e0b, #ea580c);
