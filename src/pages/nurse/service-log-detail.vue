@@ -38,6 +38,10 @@
           <text v-if="log.order?.days" class="meta">服务天数：{{ log.order.days }}天</text>
           <text v-if="log.order?.startDate" class="meta detail-grid-full">服务开始：{{ formatDateTime(log.order.startDate) }}</text>
           <text v-if="log.order?.endDate" class="meta detail-grid-full">服务结束：{{ formatDateTime(log.order.endDate) }}</text>
+          <view v-if="log.order?.contactPhone" class="detail-grid-full log-contact-phone" @click="callPhone(log.order.contactPhone)">
+            <image class="log-contact-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+            <text class="log-contact-phone-text">{{ log.order.contactPhone }}</text>
+          </view>
           <view v-if="log.order?.notes || log.order?.dispatchRequirements" class="detail-grid-full condition-inline">
             <view v-if="log.order?.notes" class="condition-item">
               <text class="condition-tag">下单备注</text>
@@ -292,6 +296,11 @@ async function completeTask(task) {
   completingTaskId.value = ''
 }
 
+function callPhone(phone) {
+  if (!phone) return
+  uni.makePhoneCall({ phoneNumber: phone })
+}
+
 function previewImage(url) {
   const urls = (log.value?.images || []).filter(Boolean)
   uni.previewImage({ current: url, urls })
@@ -344,6 +353,9 @@ function formatDateTime(v) {
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rpx 12rpx; background: rgba(255, 248, 238, 0.5); padding: 20rpx 24rpx; border-radius: 12rpx; }
 .detail-grid-full { grid-column: 1 / -1; }
 .meta { font-size: 24rpx; color: #4b5563; line-height: 2; }
+.log-contact-phone { display: inline-flex; align-items: center; gap: 8rpx; margin-top: 8rpx; padding: 8rpx 18rpx; background: #f0fdf4; border-radius: 10rpx; align-self: flex-start; }
+.log-contact-phone-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; }
+.log-contact-phone-text { font-size: 24rpx; color: #16a34a; font-weight: 600; }
 .condition-inline { display: flex; flex-direction: column; gap: 8rpx; margin-top: 8rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(0,0,0,0.05); }
 .condition-item { margin-bottom: 6rpx; }
 .condition-tag { display: inline-block; font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 6rpx; background: #fef3c7; color: #d97706; font-weight: 500; margin-bottom: 4rpx; }

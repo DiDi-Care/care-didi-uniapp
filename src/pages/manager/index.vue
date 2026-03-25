@@ -368,6 +368,10 @@
                   <text class="mgr-meta">服务天数：{{ detailOrder.days ? detailOrder.days + '天' : '-' }}</text>
                   <text v-if="detailOrder.startDate" class="mgr-meta mgr-meta-full">服务开始时间：{{ formatOrderDate(detailOrder.startDate) }}</text>
                   <text v-if="detailOrder.endDate" class="mgr-meta mgr-meta-full">服务结束时间：{{ formatOrderDate(detailOrder.endDate) }}</text>
+                  <view v-if="detailOrder.contactPhone" class="mgr-meta-full mgr-contact-phone" @click="makeCall(detailOrder.contactPhone)">
+                    <image class="mgr-contact-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                    <text class="mgr-contact-phone-text">{{ detailOrder.contactPhone }}</text>
+                  </view>
                   <view v-if="detailOrder.patientCondition || detailOrder.notes || detailOrder.managerNotes || detailOrder.dispatchRequirements" class="mgr-meta-full mgr-condition-inline">
                     <view v-if="detailOrder.patientCondition" class="mgr-condition-item">
                       <text class="mgr-condition-tag">患者病况</text>
@@ -478,6 +482,10 @@
                   <text class="mgr-meta">服务天数：{{ detailLog.days ? detailLog.days + '天' : '-' }}</text>
                   <text v-if="detailLog.startDate" class="mgr-meta mgr-meta-full">服务开始时间：{{ formatOrderDate(detailLog.startDate) }}</text>
                   <text v-if="detailLog.endDate" class="mgr-meta mgr-meta-full">服务结束时间：{{ formatOrderDate(detailLog.endDate) }}</text>
+                  <view v-if="detailOrder && detailOrder.contactPhone" class="mgr-meta-full mgr-contact-phone" @click="makeCall(detailOrder.contactPhone)">
+                    <image class="mgr-contact-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                    <text class="mgr-contact-phone-text">{{ detailOrder.contactPhone }}</text>
+                  </view>
                   <view v-if="detailLog.patientCondition || detailLog.orderNotes || detailLog.dispatchRemark" class="mgr-meta-full mgr-condition-inline">
                     <view v-if="detailLog.patientCondition" class="mgr-condition-item">
                       <text class="mgr-condition-tag">患者病况</text>
@@ -1953,6 +1961,9 @@ const handleLogout = () => {
 .mgr-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rpx 12rpx; background: rgba(235, 243, 255, 0.6); padding: 20rpx 24rpx; border-radius: 12rpx; }
 .mgr-meta { font-size: 24rpx; color: #4b5563; line-height: 1.8; }
 .mgr-meta-full { grid-column: 1 / -1; }
+.mgr-contact-phone { display: inline-flex; align-items: center; gap: 8rpx; margin-top: 8rpx; padding: 8rpx 18rpx; background: #f0fdf4; border-radius: 10rpx; align-self: flex-start; }
+.mgr-contact-phone-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; }
+.mgr-contact-phone-text { font-size: 24rpx; color: #16a34a; font-weight: 600; }
 .mgr-condition-inline { display: flex; flex-direction: column; gap: 8rpx; margin-top: 8rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(0,0,0,0.05); }
 .mgr-condition-item { display: flex; align-items: flex-start; gap: 12rpx; }
 .mgr-condition-tag { font-size: 20rpx; background: #eef2ff; color: #4338ca; padding: 2rpx 14rpx; border-radius: 6rpx; flex-shrink: 0; line-height: 1.8; }

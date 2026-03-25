@@ -20,6 +20,10 @@
           </text>
           <text class="patient-order-no">订单号：{{ order.orderNo || order.id }}</text>
         </view>
+        <view class="patient-phone-btn" v-if="order.contactPhone" @click="callPhone(order.contactPhone)">
+          <image class="patient-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+          <text class="patient-phone-text">{{ order.contactPhone }}</text>
+        </view>
       </view>
     </view>
 
@@ -312,6 +316,11 @@ const getStatusIcon = (status) => {
   return map[status] || '📋'
 }
 
+function callPhone(phone) {
+  if (!phone) return
+  uni.makePhoneCall({ phoneNumber: phone })
+}
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '—'
   const d = new Date(dateStr)
@@ -398,7 +407,7 @@ const getLogHeadTag = (log) => {
 
 .patient-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 20rpx;
 }
 
@@ -441,6 +450,28 @@ const getLogHeadTag = (log) => {
   display: block;
   font-size: 22rpx;
   color: #9ca3af;
+}
+
+.patient-phone-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 10rpx 20rpx;
+  background: #f0fdf4;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+  align-self: flex-end;
+}
+
+.patient-phone-icon {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.patient-phone-text {
+  font-size: 24rpx;
+  color: #16a34a;
+  font-weight: 600;
 }
 
 .info-item {

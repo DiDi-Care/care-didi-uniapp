@@ -330,6 +330,10 @@
                 <text class="meta">服务天数：{{ selectedLog.days ? selectedLog.days + '天' : '-' }}</text>
                 <text v-if="selectedLog.startDate" class="meta detail-grid-full">服务开始时间：{{ formatOrderDate(selectedLog.startDate) }}</text>
                 <text v-if="selectedLog.endDate" class="meta detail-grid-full">服务结束时间：{{ formatOrderDate(selectedLog.endDate) }}</text>
+                <view v-if="logContactPhone" class="detail-grid-full qc-contact-phone" @click="callNurse(logContactPhone)">
+                  <image class="qc-contact-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                  <text class="qc-contact-phone-text">{{ logContactPhone }}</text>
+                </view>
                 <view v-if="selectedLog.patientCondition || selectedLog.orderNotes || selectedLog.dispatchRemark" class="detail-grid-full condition-inline">
                   <view v-if="selectedLog.patientCondition" class="condition-item">
                     <text class="condition-tag dispatch">患者病况</text>
@@ -445,6 +449,10 @@
                 <text class="meta">服务天数：{{ selectedOrder.days ? selectedOrder.days + '天' : '-' }}</text>
                 <text v-if="selectedOrder.startDate" class="meta detail-grid-full">服务开始时间：{{ formatOrderDate(selectedOrder.startDate) }}</text>
                 <text v-if="selectedOrder.endDate" class="meta detail-grid-full">服务结束时间：{{ formatOrderDate(selectedOrder.endDate) }}</text>
+                <view v-if="selectedOrder.contactPhone" class="detail-grid-full qc-contact-phone" @click="callNurse(selectedOrder.contactPhone)">
+                  <image class="qc-contact-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+                  <text class="qc-contact-phone-text">{{ selectedOrder.contactPhone }}</text>
+                </view>
                 <view v-if="selectedOrder.patientCondition || selectedOrder.notes || selectedOrder.managerNotes || selectedOrder.dispatchRequirements" class="detail-grid-full condition-inline">
                   <view v-if="selectedOrder.patientCondition" class="condition-item">
                     <text class="condition-tag dispatch">患者病况</text>
@@ -1136,6 +1144,12 @@ const busyNurseCount = computed(() => nurses.value.filter((n) => n.status === 'B
 const filteredPending = computed(() => pendingLogs.value)
 
 const filteredOrders = computed(() => orders.value)
+
+const logContactPhone = computed(() => {
+  if (!selectedLog.value?.orderId) return ''
+  const order = orders.value.find(o => o.id === selectedLog.value.orderId)
+  return order?.contactPhone || ''
+})
 
 const filteredNurses = computed(() => {
   const key = searchKey.value.trim()
@@ -1837,6 +1851,9 @@ const logout = () => {
 .box-nurse-name { font-size: 22rpx; color: var(--qc-primary); font-weight: 500; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rpx 12rpx; background: rgba(235, 243, 255, 0.6); padding: 20rpx 24rpx; border-radius: 12rpx; }
 .detail-grid-full { grid-column: 1 / -1; }
+.qc-contact-phone { display: inline-flex; align-items: center; gap: 8rpx; margin-top: 8rpx; padding: 8rpx 18rpx; background: #f0fdf4; border-radius: 10rpx; align-self: flex-start; }
+.qc-contact-phone-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; }
+.qc-contact-phone-text { font-size: 24rpx; color: #16a34a; font-weight: 600; }
 .condition-inline { display: flex; flex-direction: column; gap: 8rpx; margin-top: 8rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(0,0,0,0.05); }
 .nurse-info-card { display: flex; align-items: center; margin-top: 16rpx; padding: 20rpx 24rpx; background: rgba(255, 248, 238, 0.8); border-radius: 12rpx; }
 .nurse-info-body { flex: 1; display: flex; align-items: center; justify-content: space-between; }
