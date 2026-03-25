@@ -214,7 +214,7 @@ onMounted(async () => {
     } catch (e) {}
   }
   await loadOrders()
-  await Promise.all([loadNurseStats(), loadLogBadge()])
+  await loadNurseStats()
   loading.value = false
 })
 
@@ -243,13 +243,9 @@ async function loadLogBadge() {
     const rejectedTotal = Number(res?.rejectedCount || 0)
     const approvedTotal = Number(res?.approvedCount || 0)
     const pendingTasks = Number(res?.pendingTasksTotal || 0)
-    let readCounts = { REJECTED: 0, APPROVED: 0 }
-    try {
-      const raw = uni.getStorageSync('nurse_log_read_counts')
-      if (raw) readCounts = JSON.parse(raw)
-    } catch (e) {}
-    const unreadRejected = Math.max(0, rejectedTotal - (readCounts.REJECTED || 0))
-    const unreadApproved = Math.max(0, approvedTotal - (readCounts.APPROVED || 0))
+    const rc = res?.readCounts || {}
+    const unreadRejected = Math.max(0, rejectedTotal - Number(rc.REJECTED || 0))
+    const unreadApproved = Math.max(0, approvedTotal - Number(rc.APPROVED || 0))
     logBadgeCount.value = unreadRejected + unreadApproved + pendingTasks
   } catch (e) {
     logBadgeCount.value = 0

@@ -79,7 +79,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { get } from '../../utils/request'
+import { get, post } from '../../utils/request'
 import NurseTabbar from './components/NurseTabbar.vue'
 
 const logs = ref([])
@@ -89,15 +89,8 @@ const logFilter = ref('ALL')
 const readCounts = ref({ REJECTED: 0, APPROVED: 0 })
 let orderIdFromQuery = ''
 
-function loadReadCounts() {
-  try {
-    const raw = uni.getStorageSync('nurse_log_read_counts')
-    if (raw) readCounts.value = JSON.parse(raw)
-  } catch (e) {}
-}
-
 function saveReadCounts() {
-  uni.setStorageSync('nurse_log_read_counts', JSON.stringify(readCounts.value))
+  post('/api/care/nurse/log-read-counts', readCounts.value, { showLoading: false, showError: false }).catch(() => {})
 }
 
 function getUnreadCount(key) {
@@ -133,7 +126,6 @@ const emptyTip = computed(() => {
 
 onLoad((options) => {
   orderIdFromQuery = options?.orderId || ''
-  loadReadCounts()
 })
 
 onShow(() => {
@@ -154,6 +146,8 @@ async function loadLogs() {
     approvedCount: statsRes?.approvedCount || 0,
     pendingTasksByLogId: statsRes?.pendingTasksByLogId || {}
   }
+  const rc = statsRes?.readCounts || {}
+  readCounts.value = { REJECTED: Number(rc.REJECTED || 0), APPROVED: Number(rc.APPROVED || 0) }
   loading.value = false
 }
 
