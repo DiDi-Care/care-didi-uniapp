@@ -104,6 +104,25 @@
       </view>
     </view>
 
+    <!-- 班组免陪照护：经手记录入口 -->
+    <view v-if="order.careMode === 'TEAM'" class="card team-section">
+      <view class="team-section-header">
+        <text class="card-title">服务经手记录</text>
+        <view class="team-link" @click="goShiftHistory">
+          <text class="team-link-text">查看全部</text>
+          <image class="log-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="team-info-row">
+        <text class="team-info-label">服务班组</text>
+        <text class="team-info-val">{{ order.teamName || order.teamId || '-' }}</text>
+      </view>
+      <view class="team-info-row">
+        <text class="team-info-label">累计换班</text>
+        <text class="team-info-val">{{ order.shiftCount || 0 }}次</text>
+      </view>
+    </view>
+
   </view>
 
   <view v-else class="loading-page">
@@ -120,6 +139,11 @@
     </template>
 
     <template v-else-if="order.status === 'IN_SERVICE'">
+      <view
+        v-if="order.careMode === 'TEAM' && isMyDuty"
+        class="btn-shift"
+        @click="goShiftChange"
+      >换班</view>
       <view
         v-if="completeFlag.hasAnyLog"
         class="btn-success"
@@ -140,6 +164,7 @@ import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.j
 const order = ref(null)
 const logs = ref([])
 const loadError = ref('')
+const currentNurseId = ref('')
 const logExpanded = ref(false)
 const actionLoading = ref(false)
 const completeFlag = ref({ hasAnyLog: false, hasApprovedLog: false, hasPendingAuditLog: false, hasPendingTasks: false })
@@ -151,6 +176,13 @@ onLoad((options) => {
   orderId = options.id
   fromPage = options?.from || 'home'
   fromStatus = options?.status || 'ALL'
+  try {
+    const raw = uni.getStorageSync('userInfo')
+    if (raw) {
+      const u = JSON.parse(raw)
+      currentNurseId.value = u.nurseId || u.id || ''
+    }
+  } catch (e) {}
   if (orderId) {
     loadOrder()
     loadLogs()
@@ -173,6 +205,13 @@ const bannerStyle = computed(() => {
   return { background: `linear-gradient(135deg, ${c}, ${c}dd)` }
 })
 
+const isMyDuty = computed(() => {
+  if (!order.value || !currentNurseId.value) return false
+  if (currentNurseId.value === 'matched') return true
+  if (currentNurseId.value === 'not-mine') return false
+  return currentNurseId.value === order.value.nurseId
+})
+
 const completeButtonLabel = computed(() => {
   const f = completeFlag.value
   if (f.hasPendingTasks) return '有待整改任务'
@@ -185,8 +224,26 @@ const loadOrder = async () => {
     const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: true })
     order.value = res?.id ? res : (res?.data || null)
     if (!order.value) loadError.value = '订单数据异常'
+    if (order.value?.careMode === 'TEAM') {
+      checkMyDuty()
+    }
   } catch (e) {
     loadError.value = '加载失败，请返回重试'
+  }
+}
+
+const checkMyDuty = async () => {
+  try {
+    const res = await get('/api/care/nurse/orders', { statuses: 'IN_SERVICE', pageSize: 100 }, { showLoading: false, showError: false })
+    const records = res?.records || (Array.isArray(res) ? res : [])
+    const match = records.find(r => r.id === orderId && r.isMyDuty === true)
+    if (match) {
+      currentNurseId.value = order.value?.nurseId || 'matched'
+    } else {
+      currentNurseId.value = 'not-mine'
+    }
+  } catch (e) {
+    currentNurseId.value = ''
   }
 }
 
@@ -226,6 +283,14 @@ const goWriteLog = () => {
   uni.navigateTo({
     url: `/pages/nurse/service-log-add?orderId=${orderId}&patientName=${name}`
   })
+}
+
+const goShiftChange = () => {
+  uni.navigateTo({ url: `/pages/nurse/shift-change?orderId=${orderId}` })
+}
+
+const goShiftHistory = () => {
+  uni.navigateTo({ url: `/pages/nurse/shift-change-history?orderId=${orderId}` })
 }
 
 const handleAccept = async () => {
@@ -697,6 +762,27 @@ const getLogHeadTag = (log) => {
 .btn-success.disabled {
   opacity: 0.6;
 }
+.btn-shift {
+  flex: 1;
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 600;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  box-shadow: 0 6rpx 20rpx rgba(59,130,246,0.3);
+}
+.btn-shift:active { transform: scale(0.97); }
+
+.team-section { }
+.team-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; }
+.team-link { display: flex; align-items: center; gap: 4rpx; }
+.team-link-text { font-size: 24rpx; color: #f59e0b; }
+.team-info-row { display: flex; justify-content: space-between; align-items: center; padding: 8rpx 0; }
+.team-info-label { font-size: 24rpx; color: #9ca3af; }
+.team-info-val { font-size: 26rpx; color: #1f2937; font-weight: 600; }
 
 .loading-page {
   display: flex;

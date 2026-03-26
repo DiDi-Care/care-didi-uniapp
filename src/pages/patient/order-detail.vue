@@ -45,8 +45,28 @@
         <text class="info-value condition">{{ order.notes }}</text>
       </view>
 
-      <!-- 护工信息 — 合并到订单信息卡片底部 -->
-      <view v-if="order.nurseName" class="nurse-section" @click="goNurseDetail">
+      <!-- 班组信息（免陪照护） -->
+      <view v-if="order.careMode === 'TEAM'" class="team-info-section">
+        <view class="info-item">
+          <text class="info-label">服务模式</text>
+          <text class="info-value team-tag">免陪照护·班组服务</text>
+        </view>
+        <view class="info-item" v-if="order.teamId">
+          <text class="info-label">服务班组</text>
+          <text class="info-value">{{ order.teamName || order.teamId }}</text>
+        </view>
+        <view class="info-item" v-if="order.nurseName">
+          <text class="info-label">当前护工</text>
+          <text class="info-value">{{ order.nurseName }}</text>
+        </view>
+        <view class="info-item" v-if="order.shiftCount">
+          <text class="info-label">换班次数</text>
+          <text class="info-value">{{ order.shiftCount }} 次</text>
+        </view>
+      </view>
+
+      <!-- 护工信息（普通模式） -->
+      <view v-else-if="order.nurseName" class="nurse-section" @click="goNurseDetail">
         <view class="nurse-row">
           <view class="nurse-avatar">
             <text class="nurse-avatar-text">{{ order.nurseName[0] }}</text>
@@ -69,6 +89,26 @@
       <view class="info-item">
         <text class="info-label">服务费用</text>
         <text class="info-value price">¥{{ order.totalPrice }}</text>
+      </view>
+    </view>
+
+    <!-- 经手记录（免陪照护） -->
+    <view class="card" v-if="order.careMode === 'TEAM' && nursePeriods.length > 0">
+      <text class="card-title">服务记录</text>
+      <view class="period-timeline">
+        <view v-for="(p, idx) in nursePeriods" :key="p.id || idx" class="pt-item">
+          <view class="pt-dot" :class="{ 'pt-dot-active': !p.periodEnd }"></view>
+          <view v-if="idx < nursePeriods.length - 1" class="pt-line"></view>
+          <view class="pt-content">
+            <view class="pt-header">
+              <text class="pt-nurse">{{ p.nurseName }}</text>
+              <text v-if="!p.periodEnd" class="pt-badge pt-active">服务中</text>
+              <text v-else class="pt-badge pt-done">已结束</text>
+            </view>
+            <text class="pt-time">{{ formatShortDt(p.periodStart) }} ~ {{ p.periodEnd ? formatShortDt(p.periodEnd) : '至今' }}</text>
+            <text v-if="p.patientConditionAtEnd" class="pt-condition">离手状态：{{ conditionText(p.patientConditionAtEnd) }}</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -154,6 +194,7 @@ import { getStatusLabel, getStatusBorderColor } from '../../utils/order-status.j
 const order = ref(null)
 const logs = ref([])
 const reviews = ref([])
+const nursePeriods = ref([])
 const loadError = ref('')
 const logExpanded = ref(false)
 let orderId = null
@@ -207,9 +248,31 @@ const loadOrder = async () => {
     const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: true })
     order.value = res?.id ? res : (res?.data || null)
     if (!order.value) loadError.value = '订单数据异常'
+    if (order.value?.careMode === 'TEAM') {
+      loadNursePeriods()
+    }
   } catch (e) {
     loadError.value = '加载失败，请返回重试'
   }
+}
+
+const loadNursePeriods = async () => {
+  try {
+    const res = await get('/api/care/nurse/order-periods', { orderId }, { showLoading: false })
+    nursePeriods.value = Array.isArray(res) ? res : []
+  } catch (e) { /* ignore */ }
+}
+
+const formatShortDt = (v) => {
+  if (!v) return '-'
+  const d = new Date(v)
+  if (isNaN(d.getTime())) return String(v)
+  return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+}
+
+const conditionText = (v) => {
+  const m = { STABLE: '稳定', IMPROVING: '好转', WORSENING: '加重', CRITICAL: '危重' }
+  return m[v] || v || '-'
 }
 
 const loadLogs = async () => {
@@ -398,6 +461,25 @@ const getLogTag = (log) => {
   font-weight: bold;
   color: #f5222d;
 }
+
+/* 班组信息 */
+.team-info-section { margin-top: 20rpx; padding-top: 20rpx; border-top: 2rpx solid #f3f4f6; }
+.team-tag { color: #7c3aed !important; font-weight: 600; }
+
+/* 经手记录时间轴 */
+.period-timeline { padding-left: 30rpx; position: relative; }
+.pt-item { position: relative; margin-bottom: 4rpx; }
+.pt-dot { position: absolute; left: -30rpx; top: 8rpx; width: 16rpx; height: 16rpx; border-radius: 50%; background: #d1d5db; z-index: 2; }
+.pt-dot-active { background: #22c55e; box-shadow: 0 0 0 4rpx rgba(34,197,94,0.2); }
+.pt-line { position: absolute; left: -23rpx; top: 28rpx; bottom: -8rpx; width: 3rpx; background: #e5e7eb; z-index: 1; }
+.pt-content { padding: 4rpx 0 16rpx 8rpx; }
+.pt-header { display: flex; align-items: center; gap: 8rpx; }
+.pt-nurse { font-size: 26rpx; font-weight: 600; color: #1f2937; }
+.pt-badge { font-size: 18rpx; padding: 2rpx 10rpx; border-radius: 16rpx; }
+.pt-active { background: #dcfce7; color: #16a34a; }
+.pt-done { background: #f3f4f6; color: #9ca3af; }
+.pt-time { display: block; font-size: 22rpx; color: #6b7280; margin-top: 4rpx; }
+.pt-condition { display: block; font-size: 22rpx; color: #9ca3af; margin-top: 2rpx; }
 
 /* 护工信息 — 嵌入订单信息卡片底部 */
 .nurse-section {

@@ -5,6 +5,7 @@
       <view class="pkg-hero-main">
         <view class="pkg-hero-left">
           <text class="pkg-hero-name">{{ packageName }}</text>
+          <text v-if="careMode === 'TEAM'" class="pkg-team-tag">免陪照护·班组服务</text>
           <text class="pkg-hero-desc" v-if="pkgDesc">{{ pkgDesc }}</text>
           <view class="pkg-features" v-if="features.length">
             <text v-for="(f, i) in features" :key="i" class="feature-tag">{{ f }}</text>
@@ -247,6 +248,8 @@ const price = ref(0)
 const unit = ref('天')
 const pkgDesc = ref('')
 const features = ref([])
+const careMode = ref('')
+const teamId = ref('')
 
 // 被照护人
 const familyMembers = ref([])
@@ -295,6 +298,8 @@ onLoad((options) => {
   price.value = Number(options.price) || 0
   unit.value = decodeURIComponent(options.unit || '天')
   pkgDesc.value = decodeURIComponent(options.pkgDesc || '')
+  careMode.value = options.careMode || ''
+  teamId.value = options.teamId || ''
   try { features.value = JSON.parse(decodeURIComponent(options.features || '[]')) } catch { features.value = [] }
 
   try {
@@ -515,7 +520,9 @@ const submitOrder = async () => {
       contactName: selectedMember.value.name,
       notes: notes.value,
       source: 'app',
-      status: 'PENDING_PAY'
+      status: 'PENDING_PAY',
+      careMode: careMode.value || undefined,
+      teamId: teamId.value || undefined
     })
     const orderId = res?.id || res?.data?.id
     if (!orderId) { uni.showToast({ title: '订单创建异常，请重试', icon: 'none' }); return }
@@ -559,6 +566,16 @@ const submitOrder = async () => {
   font-size: 38rpx;
   font-weight: bold;
   color: #222;
+  margin-bottom: 10rpx;
+}
+.pkg-team-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #7c3aed;
+  background: #ede9fe;
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
   margin-bottom: 10rpx;
 }
 

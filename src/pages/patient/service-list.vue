@@ -41,6 +41,7 @@
           <view class="pkg-name-wrap">
             <text class="pkg-name">{{ pkg.name }}</text>
             <text class="pkg-tag" v-if="pkg.sortOrder === 1">推荐</text>
+            <text class="pkg-tag pkg-tag-team" v-if="pkg.careMode === 'TEAM'">免陪照护</text>
           </view>
           <view class="pkg-price-wrap">
             <text class="price-symbol">¥</text>
@@ -146,7 +147,7 @@ const goToPayment = () => {
   if (!selectedPkg.value) return
   const pkg = selectedPkg.value
   uni.navigateTo({
-    url: `/pages/patient/order-confirm?hospitalId=${hospitalId.value}&hospitalName=${encodeURIComponent(hospitalName.value)}&dept=${encodeURIComponent(dept.value)}&bedNo=${encodeURIComponent(bedNo.value)}&packageId=${pkg.id}&packageName=${encodeURIComponent(pkg.name)}&price=${pkg.price}&unit=${encodeURIComponent(pkg.unit || '天')}&pkgDesc=${encodeURIComponent(pkg.description || '')}&features=${encodeURIComponent(JSON.stringify(pkg.features || []))}`
+    url: `/pages/patient/order-confirm?hospitalId=${hospitalId.value}&hospitalName=${encodeURIComponent(hospitalName.value)}&dept=${encodeURIComponent(dept.value)}&bedNo=${encodeURIComponent(bedNo.value)}&packageId=${pkg.id}&packageName=${encodeURIComponent(pkg.name)}&price=${pkg.price}&unit=${encodeURIComponent(pkg.unit || '天')}&pkgDesc=${encodeURIComponent(pkg.description || '')}&features=${encodeURIComponent(JSON.stringify(pkg.features || []))}&careMode=${pkg.careMode || ''}`
   })
 }
 </script>
@@ -278,6 +279,9 @@ const goToPayment = () => {
   font-size: 20rpx;
   padding: 4rpx 12rpx;
   border-radius: 20rpx;
+}
+.pkg-tag-team {
+  background: #7c3aed;
 }
 
 .pkg-price-wrap {

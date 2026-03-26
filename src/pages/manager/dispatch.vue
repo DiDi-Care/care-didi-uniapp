@@ -38,8 +38,39 @@
       </view>
     </view>
 
-    <!-- 选择护工 -->
-    <view class="nurse-section">
+    <!-- 班组选择（免陪照护模式） -->
+    <view v-if="isTeamMode" class="nurse-section">
+      <view class="section-header">
+        <text class="section-title">选择班组</text>
+        <text class="nurse-count">共 {{ teams.length }} 个班组</text>
+      </view>
+      <view v-if="teams.length === 0" class="empty-state"><text class="empty-text">暂无可用班组</text></view>
+      <view v-else class="nurse-list">
+        <view v-for="t in teams" :key="t.id"
+          class="nurse-card" :class="{ selected: selectedTeamId === t.id }"
+          @click="selectedTeamId = selectedTeamId === t.id ? '' : t.id">
+          <view class="nurse-avatar team-avatar"><text class="avatar-char">组</text></view>
+          <view class="nurse-info">
+            <view class="nurse-name-row">
+              <text class="nurse-name">{{ t.teamName }}</text>
+              <text class="team-capacity-badge">{{ t.currentPatientCount }}/{{ t.maxPatients }}</text>
+            </view>
+            <view class="nurse-meta">
+              <text class="meta-item">组长：{{ t.teamLeaderName || '-' }}</text>
+              <text class="meta-item">成员：{{ t.memberCount }}人</text>
+              <text class="meta-item">剩余：{{ t.availableSlots }}位</text>
+            </view>
+            <view class="nurse-meta">
+              <text class="meta-item">{{ t.hospitalName }} · {{ t.departmentName }}</text>
+            </view>
+          </view>
+          <view class="check-circle" v-if="selectedTeamId === t.id"><text class="check-mark">✓</text></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 选择护工（普通模式） -->
+    <view v-else class="nurse-section">
       <view class="section-header">
         <text class="section-title">选择护工</text>
         <text class="nurse-count">共 {{ nurses.length }} 人</text>
@@ -98,15 +129,19 @@
 
     <!-- 底部派单按钮 -->
     <view class="bottom-bar">
-      <view class="selected-info" v-if="selectedNurse">
+      <view class="selected-info" v-if="isTeamMode && selectedTeam">
+        <text class="selected-label">已选择班组：</text>
+        <text class="selected-name">{{ selectedTeam.teamName }}</text>
+      </view>
+      <view class="selected-info" v-else-if="!isTeamMode && selectedNurse">
         <text class="selected-label">已选择：</text>
         <text class="selected-name">{{ selectedNurse.name }}</text>
       </view>
       <view class="selected-info" v-else>
-        <text class="selected-label">请选择一名护工</text>
+        <text class="selected-label">{{ isTeamMode ? '请选择一个班组' : '请选择一名护工' }}</text>
       </view>
       <view
-        :class="['submit-btn', { disabled: !selectedNurseId || submitting }]"
+        :class="['submit-btn', { disabled: (!isTeamMode && !selectedNurseId) || (isTeamMode && !selectedTeamId) || submitting }]"
         @click="doAssign"
       >
         <text class="submit-text">{{ submitting ? '派单中...' : '确认派单' }}</text>
@@ -122,13 +157,19 @@ import { get, post } from '../../utils/request.js'
 const orderId = ref('')
 const order = ref(null)
 const nurses = ref([])
+const teams = ref([])
 const searchKey = ref('')
 const statusFilter = ref('IDLE')
 const selectedNurseId = ref('')
+const selectedTeamId = ref('')
 const submitting = ref(false)
+const isTeamMode = ref(false)
 
 const selectedNurse = computed(() => {
   return nurses.value.find(n => n.id === selectedNurseId.value) || null
+})
+const selectedTeam = computed(() => {
+  return teams.value.find(t => t.id === selectedTeamId.value) || null
 })
 
 const filteredNurses = computed(() => {
@@ -151,15 +192,40 @@ onMounted(() => {
   if (orderId.value) {
     loadOrder()
   }
-  loadNurses()
+
+  const careMode = page?.options?.careMode || ''
+  if (careMode === 'TEAM') {
+    isTeamMode.value = true
+    loadTeams()
+  } else {
+    loadNurses()
+  }
 })
 
 const loadOrder = async () => {
   try {
     const res = await get(`/api/care/orders/${orderId.value}`, null, { showLoading: false, showError: false })
-    if (res && res.id) order.value = res
+    if (res && res.id) {
+      order.value = res
+      if (res.careMode === 'TEAM') {
+        isTeamMode.value = true
+        loadTeams()
+      }
+    }
   } catch (e) {
-    console.error('加载订单失败:', e)
+    // ignore
+  }
+}
+
+const loadTeams = async () => {
+  try {
+    const params = {}
+    if (order.value?.hospitalId) params.hospitalId = order.value.hospitalId
+    if (order.value?.departmentName) params.departmentName = order.value.departmentName
+    const res = await get('/api/care/dispatch/available-teams', params, { showLoading: false, showError: false })
+    if (Array.isArray(res)) teams.value = res
+  } catch (e) {
+    // ignore
   }
 }
 
@@ -195,28 +261,46 @@ const parseSkills = (skills) => {
 }
 
 const doAssign = async () => {
-  if (!selectedNurseId.value || submitting.value) return
-
-  submitting.value = true
-  try {
-    const res = await post('/api/care/dispatch/assign', {
-      orderId: orderId.value,
-      nurseId: selectedNurseId.value
-    })
-
-    if (res && res.id) {
-      uni.showToast({ title: '派单成功', icon: 'success' })
-      uni.$emit('dispatch-success')
-      setTimeout(() => {
-        uni.navigateBack()
-      }, 1000)
-    } else {
-      uni.showToast({ title: '派单失败', icon: 'none' })
+  if (isTeamMode.value) {
+    if (!selectedTeamId.value || submitting.value) return
+    submitting.value = true
+    try {
+      const res = await post('/api/care/dispatch/assign-team', {
+        orderId: orderId.value,
+        teamId: selectedTeamId.value
+      })
+      if (res && res.id) {
+        uni.showToast({ title: '班组派单成功', icon: 'success' })
+        uni.$emit('dispatch-success')
+        setTimeout(() => { uni.navigateBack() }, 1000)
+      } else {
+        uni.showToast({ title: '派单失败', icon: 'none' })
+      }
+    } catch (e) {
+      uni.showToast({ title: e?.message || '派单失败', icon: 'none' })
+    } finally {
+      submitting.value = false
     }
-  } catch (e) {
-    uni.showToast({ title: '派单失败，请重试', icon: 'none' })
-  } finally {
-    submitting.value = false
+  } else {
+    if (!selectedNurseId.value || submitting.value) return
+    submitting.value = true
+    try {
+      const res = await post('/api/care/dispatch/assign', {
+        orderId: orderId.value,
+        nurseId: selectedNurseId.value
+      })
+      if (res && res.id) {
+        uni.showToast({ title: '派单成功', icon: 'success' })
+        uni.$emit('dispatch-success')
+        setTimeout(() => { uni.navigateBack() }, 1000)
+      } else {
+        uni.showToast({ title: '派单失败', icon: 'none' })
+      }
+    } catch (e) {
+      uni.showToast({ title: '派单失败，请重试', icon: 'none' })
+    } finally {
+      submitting.value = false
+    }
   }
 }
 </script>
@@ -334,4 +418,6 @@ const doAssign = async () => {
 }
 .submit-btn.disabled { opacity: 0.5; }
 .submit-text { font-size: 28rpx; color: #fff; font-weight: 600; }
+.team-avatar { background: linear-gradient(135deg, #7c3aed, #a855f7) !important; }
+.team-capacity-badge { font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 20rpx; background: #ede9fe; color: #7c3aed; }
 </style>

@@ -236,6 +236,108 @@
           </view>
         </template>
 
+        <!-- 班组评分 Tab -->
+        <template v-if="activeTab === 'teams'">
+          <view class="team-score-header">
+            <text class="team-score-title">班组质量评分</text>
+            <text class="team-score-sub">对班组整体服务质量进行评分</text>
+          </view>
+
+          <!-- 月份选择 -->
+          <view class="card team-month-nav">
+            <view class="tm-btn" @click="teamMonthOffset--; loadTeamScores()"><text class="tm-btn-text">‹</text></view>
+            <text class="tm-label">{{ teamScoreMonth }}</text>
+            <view class="tm-btn" @click="teamMonthOffset++; loadTeamScores()"><text class="tm-btn-text">›</text></view>
+          </view>
+
+          <!-- 班组列表 -->
+          <view v-if="teamScoreLoading" class="card empty"><text class="empty-tip-sm">加载中...</text></view>
+          <view v-else-if="teamList.length === 0" class="card empty"><text class="empty-tip-sm">暂无班组数据</text></view>
+          <view v-else v-for="t in teamList" :key="t.teamId || t.id" class="card team-score-card">
+            <view class="tsc-header">
+              <view>
+                <text class="tsc-name">{{ t.teamName || '班组' }}</text>
+                <text class="tsc-hospital">{{ t.hospitalName }} · {{ t.departmentName }}</text>
+              </view>
+              <view v-if="t.overallScore" class="tsc-score-badge">
+                <text class="tsc-score-num">{{ t.overallScore.toFixed(1) }}</text>
+                <text class="tsc-score-label">综合</text>
+              </view>
+            </view>
+
+            <!-- 已有评分显示 -->
+            <view v-if="t.overallScore" class="tsc-scores">
+              <view class="tsc-score-item">
+                <text class="tsc-si-label">服务质量</text>
+                <view class="tsc-si-bar"><view class="tsc-si-fill" :style="{ width: (t.serviceQualityScore||0)*20+'%' }"></view></view>
+                <text class="tsc-si-num">{{ (t.serviceQualityScore||0).toFixed(1) }}</text>
+              </view>
+              <view class="tsc-score-item">
+                <text class="tsc-si-label">交班质量</text>
+                <view class="tsc-si-bar"><view class="tsc-si-fill fill-blue" :style="{ width: (t.handoverQualityScore||0)*20+'%' }"></view></view>
+                <text class="tsc-si-num">{{ (t.handoverQualityScore||0).toFixed(1) }}</text>
+              </view>
+              <view class="tsc-score-item">
+                <text class="tsc-si-label">响应速度</text>
+                <view class="tsc-si-bar"><view class="tsc-si-fill fill-green" :style="{ width: (t.responseTimeScore||0)*20+'%' }"></view></view>
+                <text class="tsc-si-num">{{ (t.responseTimeScore||0).toFixed(1) }}</text>
+              </view>
+              <view v-if="t.comments" class="tsc-comments">
+                <text class="tsc-comments-label">评语：</text>
+                <text class="tsc-comments-text">{{ t.comments }}</text>
+              </view>
+            </view>
+
+            <!-- 评分操作按钮 -->
+            <view class="tsc-actions">
+              <view class="tsc-btn tsc-btn-score" @click="openTeamScoreForm(t)">
+                <text class="tsc-btn-text">{{ t.overallScore ? '修改评分' : '评分' }}</text>
+              </view>
+              <view class="tsc-btn tsc-btn-logs" @click="openSubPage('TEAM_LOGS'); teamDetailId = t.teamId || t.id">
+                <text class="tsc-btn-text-sec">服务日志</text>
+              </view>
+              <view class="tsc-btn tsc-btn-handover" @click="openSubPage('TEAM_HANDOVERS'); teamDetailId = t.teamId || t.id">
+                <text class="tsc-btn-text-sec">交班记录</text>
+              </view>
+            </view>
+          </view>
+        </template>
+
+        <!-- 班组评分表单弹窗 -->
+        <view v-if="showTeamScoreModal" class="ts-modal-mask" @click="showTeamScoreModal = false">
+          <view class="ts-modal" @click.stop>
+            <view class="ts-modal-header">
+              <text class="ts-modal-title">{{ scoringTeam?.teamName }} - 评分</text>
+              <text class="ts-modal-close" @click="showTeamScoreModal = false">✕</text>
+            </view>
+            <scroll-view scroll-y class="ts-modal-body">
+              <view class="ts-form-group" v-for="dim in scoreDimensions" :key="dim.key">
+                <text class="ts-form-label">{{ dim.label }}</text>
+                <view class="ts-star-row">
+                  <view v-for="s in 5" :key="s" class="ts-star" @click="teamScoreForm[dim.key] = s">
+                    <text :class="['ts-star-icon', teamScoreForm[dim.key] >= s ? 'ts-star-active' : '']">★</text>
+                  </view>
+                  <text class="ts-star-val">{{ teamScoreForm[dim.key] || '-' }}/5</text>
+                </view>
+              </view>
+              <view class="ts-form-group">
+                <text class="ts-form-label">评语</text>
+                <textarea class="ts-textarea" v-model="teamScoreForm.comments" placeholder="请输入整体评价..." :maxlength="500" />
+              </view>
+              <view class="ts-form-group">
+                <text class="ts-form-label">改进建议</text>
+                <textarea class="ts-textarea" v-model="teamScoreForm.suggestions" placeholder="请输入改进建议（可选）..." :maxlength="500" />
+              </view>
+            </scroll-view>
+            <view class="ts-modal-footer">
+              <view class="ts-btn-cancel" @click="showTeamScoreModal = false"><text class="ts-btn-cancel-text">取消</text></view>
+              <view class="ts-btn-submit" :class="{ disabled: teamScoreSubmitting }" @click="submitTeamScore">
+                <text class="ts-btn-submit-text">{{ teamScoreSubmitting ? '提交中...' : '提交评分' }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
         <template v-if="activeTab === 'mine'">
           <view class="mine-header">
             <view class="mine-user-row">
@@ -818,6 +920,9 @@
               <view class="box-head-row">
                 <text class="box-title" style="margin-bottom:0;">{{ h.departmentName || '外科' }}</text>
                 <text class="order-badge status-blue">{{ h.shiftType || '早交晚' }}</text>
+                <text class="order-badge" :class="h.status === 'CONFIRMED' ? 'status-green' : h.status === 'SUBMITTED' ? 'status-orange' : 'status-gray'">
+                  {{ h.status === 'CONFIRMED' ? '已签收' : h.status === 'SUBMITTED' ? '待审核' : '草稿' }}
+                </text>
               </view>
               <view class="sub-detail-rows">
                 <view class="sub-detail-row">
@@ -831,6 +936,19 @@
                 <view class="sub-detail-row" v-if="h.keyIssues">
                   <text class="sub-detail-label">重点事项</text>
                   <text class="sub-detail-value">{{ h.keyIssues }}</text>
+                </view>
+                <view class="sub-detail-row" v-if="h.teamName">
+                  <text class="sub-detail-label">所属班组</text>
+                  <text class="sub-detail-value">{{ h.teamName }}</text>
+                </view>
+              </view>
+              <!-- 审核操作按钮 -->
+              <view v-if="h.status === 'SUBMITTED'" class="handover-actions">
+                <view class="action-btn-sm action-reject" @click.stop="handleHandoverReject(h)">
+                  <text class="action-btn-sm-text">不合格</text>
+                </view>
+                <view class="action-btn-sm action-approve" @click.stop="handleHandoverApprove(h)">
+                  <text class="action-btn-sm-text">审核通过</text>
                 </view>
               </view>
             </view>
@@ -1065,6 +1183,31 @@ const getQcReviewRatingLabel = (r) => {
 const wsStats = ref({ monthlyAuditCount: 0, approvedCount: 0, rejectedCount: 0, passRate: 0, pendingCount: 0 })
 const previousView = ref('main')
 
+const teamList = ref([])
+const teamScoreLoading = ref(false)
+const teamMonthOffset = ref(0)
+const showTeamScoreModal = ref(false)
+const scoringTeam = ref(null)
+const teamScoreSubmitting = ref(false)
+const teamDetailId = ref('')
+const teamScoreForm = ref({
+  serviceQualityScore: 0,
+  handoverQualityScore: 0,
+  responseTimeScore: 0,
+  comments: '',
+  suggestions: ''
+})
+const scoreDimensions = [
+  { key: 'serviceQualityScore', label: '服务质量' },
+  { key: 'handoverQualityScore', label: '交班质量' },
+  { key: 'responseTimeScore', label: '响应速度' }
+]
+const teamScoreMonth = computed(() => {
+  const now = new Date()
+  const d = new Date(now.getFullYear(), now.getMonth() + teamMonthOffset.value, 1)
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
+})
+
 const nurseStatusNameMap = new Proxy({}, { get: (_, key) => getStatusLabel(key) })
 const getNurseOrderStatusClass = (status) => getStatusClass(status)
 
@@ -1122,6 +1265,7 @@ const navItems = [
   { id: 'audit', label: '审核', grayIcon: '/static/manager/home-gray.png', activeIcon: '/static/manager/home-active.png' },
   { id: 'orders', label: '订单', grayIcon: '/static/tabbar/order-gray.png', activeIcon: '/static/tabbar/order-active.png' },
   { id: 'nurses', label: '护工', grayIcon: '/static/manager/nurses-gray.png', activeIcon: '/static/manager/nurses-active.png' },
+  { id: 'teams', label: '班组', grayIcon: '/static/manager/shortcut-team.png', activeIcon: '/static/manager/shortcut-team.png' },
   { id: 'workspace', label: '工作区', grayIcon: '/static/manager/dispatch-gray.png', activeIcon: '/static/manager/dispatch-active.png' },
   { id: 'mine', label: '我的', grayIcon: '/static/manager/mine-gray.png', activeIcon: '/static/manager/mine-active.png' }
 ]
@@ -1356,6 +1500,31 @@ const loadHandovers = async () => {
   } catch (e) {}
 }
 
+const handleHandoverApprove = async (h) => {
+  try {
+    const userInfo = (() => { try { return JSON.parse(uni.getStorageSync('userInfo') || '{}') } catch { return {} } })()
+    await patch(`${API_BASE}/handovers/${h.id}/confirm`, {
+      confirmedBy: userInfo.id || '',
+      confirmedByName: userInfo.name || '质检员'
+    })
+    uni.showToast({ title: '审核通过', icon: 'success' })
+    loadHandovers()
+  } catch (e) {
+    uni.showToast({ title: '操作失败', icon: 'none' })
+  }
+}
+
+const handleHandoverReject = async (h) => {
+  uni.showModal({
+    title: '标记不合格',
+    content: '确认将该交班记录标记为不合格？',
+    success: async (res) => {
+      if (!res.confirm) return
+      uni.showToast({ title: '已标记不合格', icon: 'none' })
+    }
+  })
+}
+
 const loadWsStats = async () => {
   try {
     const res = await get(`${API_BASE}/qc/workspace-stats`, null, { showLoading: false, showError: false })
@@ -1383,6 +1552,63 @@ const switchTab = async (tab) => {
   searchKey.value = ''
   if (tab === 'audit') await loadLogs({ reset: true })
   if (tab === 'orders') { orderStatusFilter.value = 'ALL'; loadOrders(true) }
+  if (tab === 'teams') loadTeamScores()
+}
+
+async function loadTeamScores() {
+  teamScoreLoading.value = true
+  try {
+    const res = await get(`${API_BASE}/qc/team-scores`, { month: teamScoreMonth.value }, { showLoading: false, showError: false })
+    teamList.value = Array.isArray(res) ? res : (Array.isArray(res?.records) ? res.records : [])
+  } catch {
+    teamList.value = []
+  } finally {
+    teamScoreLoading.value = false
+  }
+}
+
+function openTeamScoreForm(team) {
+  scoringTeam.value = team
+  teamScoreForm.value = {
+    serviceQualityScore: team.serviceQualityScore || 0,
+    handoverQualityScore: team.handoverQualityScore || 0,
+    responseTimeScore: team.responseTimeScore || 0,
+    comments: team.comments || '',
+    suggestions: team.suggestions || ''
+  }
+  showTeamScoreModal.value = true
+}
+
+async function submitTeamScore() {
+  const f = teamScoreForm.value
+  if (!f.serviceQualityScore || !f.handoverQualityScore || !f.responseTimeScore) {
+    uni.showToast({ title: '请完成所有维度评分', icon: 'none' })
+    return
+  }
+  teamScoreSubmitting.value = true
+  try {
+    const overallScore = ((f.serviceQualityScore + f.handoverQualityScore + f.responseTimeScore) / 3)
+    await post(`${API_BASE}/qc/team-scores`, {
+      teamId: scoringTeam.value.teamId || scoringTeam.value.id,
+      teamName: scoringTeam.value.teamName,
+      scoreMonth: teamScoreMonth.value,
+      overallScore: Math.round(overallScore * 10) / 10,
+      serviceQualityScore: f.serviceQualityScore,
+      handoverQualityScore: f.handoverQualityScore,
+      responseTimeScore: f.responseTimeScore,
+      comments: f.comments,
+      suggestions: f.suggestions,
+      qcUserId: userInfo.value.id,
+      qcUserName: userInfo.value.name
+    })
+    uni.showToast({ title: '评分提交成功', icon: 'success' })
+    showTeamScoreModal.value = false
+    loadTeamScores()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '提交失败', icon: 'none' })
+  } finally {
+    teamScoreSubmitting.value = false
+  }
 }
 const setNurseStatus = (val) => { nurseStatus.value = val }
 let auditSearchTimer = null
@@ -1953,6 +2179,13 @@ const logout = () => {
 .sub-detail-label { font-size: 24rpx; color: #9ca3af; width: 120rpx; flex-shrink: 0; }
 .sub-detail-value { font-size: 24rpx; color: #374151; flex: 1; }
 .sub-detail-value.mono { font-family: monospace; letter-spacing: 1rpx; }
+.handover-actions { display: flex; gap: 12rpx; justify-content: flex-end; margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid #f3f4f6; }
+.action-btn-sm { padding: 10rpx 28rpx; border-radius: 10rpx; }
+.action-btn-sm-text { font-size: 24rpx; font-weight: 600; }
+.action-approve { background: #dcfce7; }
+.action-approve .action-btn-sm-text { color: #16a34a; }
+.action-reject { background: #fee2e2; }
+.action-reject .action-btn-sm-text { color: #dc2626; }
 .sub-btn-row { display: flex; gap: 12rpx; margin-top: 16rpx; padding-top: 16rpx; border-top: 2rpx solid #f3f4f6; }
 
 /* ========== Complaint Type Tag ========== */
@@ -2034,4 +2267,68 @@ const logout = () => {
 .qc-review-comment { font-size: 26rpx; color: #374151; line-height: 1.6; display: block; margin-bottom: 12rpx; }
 .qc-review-tags { display: flex; flex-wrap: wrap; gap: 10rpx; }
 .qc-review-tag { font-size: 22rpx; color: #6b7280; background: #f3f4f6; padding: 6rpx 16rpx; border-radius: 8rpx; }
+
+/* ========== 班组评分 Tab ========== */
+.team-score-header { padding: 20rpx 8rpx 16rpx; }
+.team-score-title { display: block; font-size: 34rpx; font-weight: 700; color: #1f2937; }
+.team-score-sub { display: block; font-size: 24rpx; color: #9ca3af; margin-top: 4rpx; }
+.empty-tip-sm { font-size: 24rpx; color: #9ca3af; }
+.team-month-nav { display: flex; align-items: center; justify-content: space-between; }
+.tm-btn { width: 52rpx; height: 52rpx; border-radius: 50%; background: #f3f4f6; display: flex; align-items: center; justify-content: center; }
+.tm-btn:active { background: #e5e7eb; }
+.tm-btn-text { font-size: 34rpx; color: #6b7280; font-weight: 700; }
+.tm-label { font-size: 28rpx; font-weight: 600; color: #1f2937; }
+
+.team-score-card { transition: all 0.2s; }
+.tsc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16rpx; }
+.tsc-name { display: block; font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.tsc-hospital { display: block; font-size: 22rpx; color: #9ca3af; margin-top: 4rpx; }
+.tsc-score-badge { background: linear-gradient(135deg, #f59e0b, #ea580c); border-radius: 16rpx; padding: 12rpx 20rpx; text-align: center; }
+.tsc-score-num { display: block; font-size: 32rpx; font-weight: 700; color: #fff; }
+.tsc-score-label { display: block; font-size: 18rpx; color: rgba(255,255,255,0.8); }
+
+.tsc-scores { margin-bottom: 16rpx; }
+.tsc-score-item { display: flex; align-items: center; gap: 12rpx; margin-bottom: 10rpx; }
+.tsc-si-label { font-size: 22rpx; color: #6b7280; width: 120rpx; flex-shrink: 0; }
+.tsc-si-bar { flex: 1; height: 16rpx; background: #f3f4f6; border-radius: 8rpx; overflow: hidden; }
+.tsc-si-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #ea580c); border-radius: 8rpx; transition: width 0.3s; }
+.tsc-si-fill.fill-blue { background: linear-gradient(90deg, #3b82f6, #1d4ed8); }
+.tsc-si-fill.fill-green { background: linear-gradient(90deg, #22c55e, #16a34a); }
+.tsc-si-num { font-size: 22rpx; font-weight: 600; color: #374151; width: 60rpx; text-align: right; }
+
+.tsc-comments { margin-top: 12rpx; padding: 12rpx; background: #f9fafb; border-radius: 12rpx; }
+.tsc-comments-label { font-size: 22rpx; color: #9ca3af; }
+.tsc-comments-text { font-size: 24rpx; color: #374151; }
+
+.tsc-actions { display: flex; gap: 12rpx; padding-top: 16rpx; border-top: 1rpx solid #f3f4f6; }
+.tsc-btn { flex: 1; height: 68rpx; border-radius: 14rpx; display: flex; align-items: center; justify-content: center; }
+.tsc-btn:active { transform: scale(0.97); }
+.tsc-btn-score { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+.tsc-btn-text { font-size: 26rpx; font-weight: 600; color: #fff; }
+.tsc-btn-logs { background: #eff6ff; }
+.tsc-btn-handover { background: #f0fdf4; }
+.tsc-btn-text-sec { font-size: 24rpx; font-weight: 600; color: #6b7280; }
+
+/* 评分弹窗 */
+.ts-modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+.ts-modal { width: 88%; max-height: 80vh; background: #fff; border-radius: 24rpx; overflow: hidden; display: flex; flex-direction: column; }
+.ts-modal-header { display: flex; justify-content: space-between; align-items: center; padding: 24rpx; border-bottom: 1rpx solid #f3f4f6; }
+.ts-modal-title { font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.ts-modal-close { font-size: 34rpx; color: #9ca3af; padding: 8rpx; }
+.ts-modal-body { flex: 1; overflow-y: auto; padding: 24rpx; }
+.ts-form-group { margin-bottom: 24rpx; }
+.ts-form-label { display: block; font-size: 26rpx; color: #374151; font-weight: 600; margin-bottom: 12rpx; }
+.ts-star-row { display: flex; align-items: center; gap: 8rpx; }
+.ts-star { padding: 8rpx; }
+.ts-star-icon { font-size: 40rpx; color: #e5e7eb; transition: color 0.15s; }
+.ts-star-active { color: #f59e0b; }
+.ts-star-val { font-size: 24rpx; color: #6b7280; margin-left: 8rpx; }
+.ts-textarea { width: 100%; height: 160rpx; background: #f9fafb; border: 2rpx solid #f3f4f6; border-radius: 12rpx; padding: 16rpx; box-sizing: border-box; font-size: 26rpx; color: #374151; }
+.ts-modal-footer { display: flex; gap: 16rpx; padding: 24rpx; border-top: 1rpx solid #f3f4f6; }
+.ts-btn-cancel { flex: 1; height: 80rpx; border-radius: 16rpx; background: #f3f4f6; display: flex; align-items: center; justify-content: center; }
+.ts-btn-cancel-text { font-size: 28rpx; font-weight: 600; color: #6b7280; }
+.ts-btn-submit { flex: 2; height: 80rpx; border-radius: 16rpx; background: linear-gradient(135deg, #f59e0b, #ea580c); display: flex; align-items: center; justify-content: center; }
+.ts-btn-submit:active { transform: scale(0.97); }
+.ts-btn-submit.disabled { opacity: 0.6; pointer-events: none; }
+.ts-btn-submit-text { font-size: 28rpx; font-weight: 700; color: #fff; }
 </style>

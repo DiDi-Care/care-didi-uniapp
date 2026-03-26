@@ -70,6 +70,7 @@
                   <view class="card-content">
                     <view class="dpi-card-top">
                       <text class="dpi-service-name">{{ order.serviceName || '护理服务' }}</text>
+                      <text v-if="order.careMode === 'TEAM'" class="dpi-status-tag dpi-tag-team">免陪照护</text>
                       <text :class="['dpi-status-tag', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || order.status }}</text>
                     </view>
                     <view class="dpi-card-mid">
@@ -98,7 +99,7 @@
                         <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
                       </view>
                       <view class="dispatch-btn" @click.stop="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
-                        <text class="dispatch-btn-text">指派护工</text>
+                        <text class="dispatch-btn-text">{{ order.careMode === 'TEAM' ? '指派班组' : '指派护工' }}</text>
                       </view>
                     </view>
                   </view>
@@ -163,6 +164,7 @@
                   <view class="card-content">
                     <view class="order-card-top">
                       <text class="order-card-title">{{ order.serviceName || '护理服务' }}</text>
+                      <text v-if="order.careMode === 'TEAM'" class="order-badge order-badge-team">免陪照护</text>
                       <text :class="['order-badge', getOrderStatusClass(order.status)]">{{ statusNameMap[order.status] || '待指派' }}</text>
                     </view>
                     <view class="order-detail-rows">
@@ -189,7 +191,7 @@
                         <text class="footer-price">¥{{ order.totalPrice || order.price || 0 }}</text>
                       </view>
                       <view class="dispatch-btn" @click.stop="openDispatchModal(order)" v-if="order.status === 'PENDING_ASSIGN'">
-                        <text class="dispatch-btn-text">指派护工</text>
+                        <text class="dispatch-btn-text">{{ order.careMode === 'TEAM' ? '指派班组' : '指派护工' }}</text>
                       </view>
                     </view>
                   </view>
@@ -205,6 +207,59 @@
                 <text v-else-if="dispatchNoMore" class="footer-text">— 已加载全部 —</text>
               </view>
             </scroll-view>
+          </view>
+        </template>
+
+        <!-- 派单 - 选择班组（免陪照护） -->
+        <template v-if="dispatchView === 'SELECT_TEAM'">
+          <view class="tab-page">
+            <view class="sticky-header">
+              <view class="back-btn" @click="dispatchView = 'ORDER_LIST'"><text class="back-arrow">←</text></view>
+              <text class="sticky-title">选择班组</text>
+            </view>
+
+            <!-- 订单简要 -->
+            <view class="team-order-summary" v-if="selectedOrder">
+              <text class="tos-label">{{ selectedOrder.patientName || '患者' }} · {{ selectedOrder.hospitalName || '' }} · {{ selectedOrder.bedNumber ? selectedOrder.bedNumber + '床' : '' }}</text>
+            </view>
+
+            <view v-if="availableTeams.length === 0" class="empty-msg"><text class="empty-msg-text">暂无可用班组</text></view>
+            <view v-else class="team-select-list">
+              <view v-for="t in availableTeams" :key="t.id"
+                :class="['team-select-card', selectedTeam?.id === t.id ? 'team-select-active' : '']"
+                @click="selectedTeam = selectedTeam?.id === t.id ? null : t">
+                <view class="tsc-left">
+                  <view class="tsc-avatar"><text class="tsc-avatar-text">{{ (t.teamName || '组')[0] }}</text></view>
+                  <view class="tsc-info">
+                    <view class="tsc-row1">
+                      <text class="tsc-name">{{ t.teamName }}</text>
+                      <text class="tsc-pattern">{{ t.shiftPattern === 'THREE_SHIFT' ? '三班制' : '两班制' }}</text>
+                    </view>
+                    <view class="tsc-row2">
+                      <text class="tsc-meta">组长：{{ t.teamLeaderName || '-' }}</text>
+                      <text class="tsc-meta">{{ t.memberCount }}人</text>
+                    </view>
+                    <view class="tsc-row3">
+                      <text class="tsc-loc">{{ t.hospitalName || '-' }} · {{ t.departmentName || '-' }}</text>
+                    </view>
+                    <view class="tsc-capacity-bar">
+                      <view class="tsc-bar-bg">
+                        <view class="tsc-bar-fill" :style="{ width: Math.min(100, (t.currentPatientCount / t.maxPatients) * 100) + '%' }"></view>
+                      </view>
+                      <text class="tsc-bar-text">{{ t.currentPatientCount }}/{{ t.maxPatients }}患者</text>
+                    </view>
+                  </view>
+                </view>
+                <view v-if="selectedTeam?.id === t.id" class="tsc-check"><text class="tsc-check-text">✓</text></view>
+              </view>
+            </view>
+
+            <!-- 底部确认 -->
+            <view class="bottom-fixed-bar">
+              <view class="confirm-dispatch-btn" :class="{ 'btn-disabled': !selectedTeam }" @click="handleTeamDispatchDirect">
+                <text class="confirm-dispatch-text">{{ submitting ? '派单中...' : selectedTeam ? '确认派单到 ' + selectedTeam.teamName : '请选择班组' }}</text>
+              </view>
+            </view>
           </view>
         </template>
 
@@ -271,8 +326,8 @@
         <template v-if="dispatchView === 'CONFIG'">
           <view class="tab-page">
             <view class="sticky-header">
-              <view class="back-btn" @click="dispatchView = 'SELECT_NURSE'"><text class="back-arrow">←</text></view>
-              <text class="sticky-title">派单配置</text>
+              <view class="back-btn" @click="dispatchView = isTeamDispatch ? 'SELECT_TEAM' : 'SELECT_NURSE'"><text class="back-arrow">←</text></view>
+              <text class="sticky-title">{{ isTeamDispatch ? '确认班组派单' : '派单配置' }}</text>
             </view>
             <view class="config-content">
               <!-- 信息卡片 -->
@@ -305,7 +360,11 @@
                   <text class="config-label">床号</text>
                   <text class="config-value">{{ selectedOrder.bedNumber }}床</text>
                 </view>
-                <view class="config-row">
+                <view class="config-row" v-if="isTeamDispatch">
+                  <text class="config-label">指派班组</text>
+                  <text class="config-value indigo">{{ selectedTeam?.teamName }}（{{ selectedTeam?.memberCount }}人）</text>
+                </view>
+                <view class="config-row" v-else>
                   <text class="config-label">指派护工</text>
                   <text class="config-value indigo">{{ selectedNurse?.name }}</text>
                 </view>
@@ -715,11 +774,15 @@
                 <view class="mine-tool-icon yellow-bg"><image class="mine-tool-img" src="/static/manager/shortcut-quality.png" mode="aspectFit" /></view>
                 <text class="mine-tool-text">质检巡查</text>
               </view>
-              <view class="mine-tool-item" @click="activeTab = 'home'">
+              <!-- <view class="mine-tool-item" @click="activeTab = 'home'">
                 <view class="mine-tool-icon purple-bg">
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                 </view>
                 <text class="mine-tool-text">消息通知</text>
+              </view> -->
+              <view class="mine-tool-item" @click="openTeamManage">
+                <view class="mine-tool-icon purple-bg"><image class="mine-tool-img" src="/static/manager/shortcut-team.png" mode="aspectFit" /></view>
+                <text class="mine-tool-text">班组管理</text>
               </view>
             </view>
           </view>
@@ -752,6 +815,119 @@
       <view v-for="item in navItems" :key="item.id" :class="['tab-bar-item', activeTab === item.id && 'tab-active']" @click="handleTabChange(item.id)">
         <image class="tab-bar-icon-img" :src="activeTab === item.id ? item.activeIcon : item.grayIcon" mode="aspectFit" />
         <text class="tab-bar-label">{{ item.label }}</text>
+      </view>
+    </view>
+
+    <!-- ========== 子页面：班组管理 ========== -->
+    <view v-if="subPage === 'team-manage'" class="sub-page">
+      <view class="sticky-header">
+        <view class="back-btn" @click="subPage = null"><text class="back-arrow">←</text></view>
+        <text class="sticky-title">班组管理</text>
+      </view>
+      <view class="tab-page" style="padding-top:0;">
+        <!-- 创建按钮 -->
+        <view class="mgr-create-team-btn" @click="mgrShowCreateTeam = !mgrShowCreateTeam">
+          <text class="mgr-create-team-text">{{ mgrShowCreateTeam ? '收起' : '+ 创建新班组' }}</text>
+        </view>
+
+        <!-- 创建表单 -->
+        <view v-if="mgrShowCreateTeam" class="mgr-team-form-card">
+          <view class="mgr-form-rows">
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">班组名称 *</text>
+              <input class="mgr-form-input" v-model="mgrNewTeam.teamName" placeholder="如：内科A组" />
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">所属医院</text>
+              <picker :range="mgrHospitalNames" @change="mgrOnHospitalChange">
+                <view class="mgr-form-input mgr-picker">{{ mgrNewTeam.hospitalName || '请选择医院' }}</view>
+              </picker>
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">科室</text>
+              <input class="mgr-form-input" v-model="mgrNewTeam.departmentName" placeholder="如：内科" />
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">排班模式</text>
+              <view class="mgr-sp-row">
+                <view :class="['mgr-sp-btn', mgrNewTeam.shiftPattern === 'TWO_SHIFT' ? 'mgr-sp-active' : '']" @click="mgrNewTeam.shiftPattern = 'TWO_SHIFT'"><text class="mgr-sp-text">两班制</text></view>
+                <view :class="['mgr-sp-btn', mgrNewTeam.shiftPattern === 'THREE_SHIFT' ? 'mgr-sp-active' : '']" @click="mgrNewTeam.shiftPattern = 'THREE_SHIFT'"><text class="mgr-sp-text">三班制</text></view>
+              </view>
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">最大患者数</text>
+              <input class="mgr-form-input" v-model="mgrNewTeam.maxPatients" type="number" placeholder="20" />
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">换班时间配置</text>
+              <view class="mgr-shift-time-config">
+                <view class="mgr-shift-row">
+                  <text class="mgr-shift-label">白班</text>
+                  <input class="mgr-shift-input" v-model="mgrNewTeam.dayShiftStart" placeholder="07:00" />
+                  <text class="mgr-shift-sep">至</text>
+                  <input class="mgr-shift-input" v-model="mgrNewTeam.dayShiftEnd" placeholder="19:00" />
+                </view>
+                <view class="mgr-shift-row">
+                  <text class="mgr-shift-label">夜班</text>
+                  <input class="mgr-shift-input" v-model="mgrNewTeam.nightShiftStart" placeholder="19:00" />
+                  <text class="mgr-shift-sep">至</text>
+                  <input class="mgr-shift-input" v-model="mgrNewTeam.nightShiftEnd" placeholder="07:00" />
+                </view>
+              </view>
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">班组长 *</text>
+              <picker :range="mgrNurseNames" @change="mgrOnLeaderChange">
+                <view class="mgr-form-input mgr-picker">{{ mgrNewTeam.teamLeaderName || '请选择班组长' }}</view>
+              </picker>
+            </view>
+            <view class="mgr-form-item">
+              <text class="mgr-form-label">班组成员（{{ mgrNewTeamMembers.length }}/{{ mgrNewTeam.maxMembers }}人，至少{{ mgrNewTeam.minMembers }}人）</text>
+              <view class="mgr-member-chips">
+                <view v-for="m in mgrNewTeamMembers" :key="m.id" class="mgr-member-chip">
+                  <text class="mgr-chip-name">{{ m.name }}</text>
+                  <text class="mgr-chip-remove" @click="mgrRemoveMember(m.id)">✕</text>
+                </view>
+                <view class="mgr-member-chip mgr-add-chip" @click="mgrShowMemberPicker = true"><text class="mgr-chip-name">+ 添加</text></view>
+              </view>
+            </view>
+          </view>
+          <view class="mgr-form-btns">
+            <view class="mgr-btn-cancel" @click="mgrShowCreateTeam = false"><text class="mgr-btn-text">取消</text></view>
+            <view class="mgr-btn-submit" @click="mgrHandleCreateTeam"><text class="mgr-btn-text" style="color:#fff;">{{ mgrCreatingTeam ? '创建中...' : '确认创建' }}</text></view>
+          </view>
+        </view>
+
+        <!-- 班组列表 -->
+        <view v-if="mgrTeams.length === 0 && !mgrShowCreateTeam" class="empty-center" style="padding:60rpx 0;">
+          <text class="empty-label">暂无班组，请先创建</text>
+        </view>
+        <view v-for="t in mgrTeams" :key="t.id" class="mgr-team-card">
+          <view class="mgr-team-header">
+            <text class="mgr-team-name">{{ t.teamName }}</text>
+            <text class="mgr-team-badge">{{ t.currentPatientCount }}/{{ t.maxPatients }}</text>
+          </view>
+          <view class="mgr-team-meta">
+            <text class="mgr-team-meta-item">组长：{{ t.teamLeaderName || '-' }}</text>
+            <text class="mgr-team-meta-item">成员：{{ t.memberCount }}人</text>
+            <text class="mgr-team-meta-item">{{ t.shiftPattern === 'THREE_SHIFT' ? '三班制' : '两班制' }}</text>
+          </view>
+          <text class="mgr-team-location">{{ t.hospitalName || '-' }} · {{ t.departmentName || '-' }}</text>
+        </view>
+      </view>
+
+      <!-- 添加成员弹窗 -->
+      <view v-if="mgrShowMemberPicker" class="mgr-popup-mask" @click="mgrShowMemberPicker = false">
+        <view class="mgr-popup-sheet" @click.stop>
+          <text class="mgr-popup-title">选择护工</text>
+          <scroll-view scroll-y style="max-height:50vh;">
+            <view v-for="n in mgrAllNurses" :key="n.id" class="mgr-pick-item" @click="mgrAddMember(n)">
+              <text class="mgr-pick-name">{{ n.name }}</text>
+              <text class="mgr-pick-meta">{{ n.phone }} · {{ n.hospitalName || '' }}</text>
+            </view>
+            <view v-if="mgrAllNurses.length === 0" class="empty-center" style="padding:40rpx 0;"><text class="empty-label">暂无护工</text></view>
+          </scroll-view>
+        </view>
       </view>
     </view>
 
@@ -1152,6 +1328,9 @@ const handleGenQr = () => {
 const dispatchView = ref('ORDER_LIST')
 const selectedOrder = ref(null)
 const selectedNurse = ref(null)
+const isTeamDispatch = ref(false)
+const availableTeams = ref([])
+const selectedTeam = ref(null)
 const detailOrder = ref(null)
 const detailLog = ref(null)
 const detailOrderLogs = ref([])
@@ -1487,18 +1666,167 @@ const setSubPage = (page) => {
   }
 }
 
+// ========== 班组管理 ==========
+const mgrTeamView = ref('') // '' | 'TEAM_MANAGE'
+const mgrTeams = ref([])
+const mgrShowCreateTeam = ref(false)
+const mgrCreatingTeam = ref(false)
+const mgrNewTeam = reactive({
+  teamName: '', hospitalId: '', hospitalName: '', departmentName: '',
+  shiftPattern: 'TWO_SHIFT', maxPatients: 20, teamLeaderId: '', teamLeaderName: '',
+  // 换班时间配置
+  dayShiftStart: '07:00', dayShiftEnd: '19:00',
+  nightShiftStart: '19:00', nightShiftEnd: '07:00',
+  // 成员人数限制
+  minMembers: 3, maxMembers: 6
+})
+const mgrNewTeamMembers = ref([])
+const mgrHospitals = ref([])
+const mgrAllNurses = ref([])
+const mgrShowMemberPicker = ref(false)
+const mgrHospitalNames = computed(() => mgrHospitals.value.map(h => h.name))
+const mgrNurseNames = computed(() => mgrAllNurses.value.map(n => n.name))
+
+const openTeamManage = async () => {
+  mgrTeamView.value = 'TEAM_MANAGE'
+  activeTab.value = 'mine'
+  subPage.value = 'team-manage'
+  try {
+    const [teams, hospitals, nurses] = await Promise.all([
+      get(`${API_BASE}/dispatch/available-teams`, null, { showLoading: false, showError: false }),
+      get(`${API_BASE}/hospitals`, null, { showLoading: false, showError: false }),
+      get(`${API_BASE}/nurses`, null, { showLoading: false, showError: false })
+    ])
+    mgrTeams.value = Array.isArray(teams) ? teams : []
+    mgrHospitals.value = Array.isArray(hospitals) ? hospitals : []
+    mgrAllNurses.value = Array.isArray(nurses) ? nurses : []
+  } catch (e) {}
+}
+
+const mgrOnHospitalChange = (e) => {
+  const h = mgrHospitals.value[e.detail.value]
+  if (h) { mgrNewTeam.hospitalId = h.id; mgrNewTeam.hospitalName = h.name }
+}
+const mgrOnLeaderChange = (e) => {
+  const n = mgrAllNurses.value[e.detail.value]
+  if (n) {
+    mgrNewTeam.teamLeaderId = n.id; mgrNewTeam.teamLeaderName = n.name
+    if (!mgrNewTeamMembers.value.find(m => m.id === n.id)) mgrNewTeamMembers.value.push({ id: n.id, name: n.name })
+  }
+}
+const mgrAddMember = (n) => {
+  if (!mgrNewTeamMembers.value.find(m => m.id === n.id)) mgrNewTeamMembers.value.push({ id: n.id, name: n.name })
+  mgrShowMemberPicker.value = false
+}
+const mgrRemoveMember = (id) => { mgrNewTeamMembers.value = mgrNewTeamMembers.value.filter(m => m.id !== id) }
+
+const mgrHandleCreateTeam = async () => {
+  if (!mgrNewTeam.teamName.trim()) { uni.showToast({ title: '请填写班组名称', icon: 'none' }); return }
+  
+  // 成员人数验证（3-6人）
+  const memberCount = mgrNewTeamMembers.value.length
+  const minMembers = mgrNewTeam.minMembers || 3
+  const maxMembers = mgrNewTeam.maxMembers || 6
+  
+  if (memberCount < minMembers) {
+    uni.showToast({ title: `班组至少需要${minMembers}名成员（当前${memberCount}人）`, icon: 'none' })
+    return
+  }
+  if (memberCount > maxMembers) {
+    uni.showToast({ title: `班组最多${maxMembers}名成员（当前${memberCount}人）`, icon: 'none' })
+    return
+  }
+  if (!mgrNewTeam.teamLeaderId) {
+    uni.showToast({ title: '请选择班组长', icon: 'none' })
+    return
+  }
+  
+  mgrCreatingTeam.value = true
+  try {
+    await post(`${API_BASE}/teams`, {
+      teamName: mgrNewTeam.teamName, hospitalId: mgrNewTeam.hospitalId, hospitalName: mgrNewTeam.hospitalName,
+      departmentName: mgrNewTeam.departmentName, shiftPattern: mgrNewTeam.shiftPattern,
+      maxPatients: Number(mgrNewTeam.maxPatients) || 20, teamLeaderId: mgrNewTeam.teamLeaderId,
+      teamLeaderName: mgrNewTeam.teamLeaderName, memberIds: mgrNewTeamMembers.value.map(m => m.id),
+      serviceType: 'UNACCOMPANIED',
+      // 换班时间配置
+      dayShiftStart: mgrNewTeam.dayShiftStart,
+      dayShiftEnd: mgrNewTeam.dayShiftEnd,
+      nightShiftStart: mgrNewTeam.nightShiftStart,
+      nightShiftEnd: mgrNewTeam.nightShiftEnd,
+      minMembers: mgrNewTeam.minMembers,
+      maxMembers: mgrNewTeam.maxMembers
+    })
+    uni.showToast({ title: '班组创建成功', icon: 'success' })
+    mgrShowCreateTeam.value = false
+    // 重置表单
+    mgrNewTeam.teamName = ''; mgrNewTeam.hospitalId = ''; mgrNewTeam.hospitalName = ''
+    mgrNewTeam.departmentName = ''; mgrNewTeam.teamLeaderId = ''; mgrNewTeam.teamLeaderName = ''
+    mgrNewTeam.dayShiftStart = '07:00'; mgrNewTeam.dayShiftEnd = '19:00'
+    mgrNewTeam.nightShiftStart = '19:00'; mgrNewTeam.nightShiftEnd = '07:00'
+    mgrNewTeamMembers.value = []
+    const res = await get(`${API_BASE}/dispatch/available-teams`, null, { showLoading: false })
+    mgrTeams.value = Array.isArray(res) ? res : []
+  } catch (e) { uni.showToast({ title: e?.message || '创建失败', icon: 'none' }) }
+  finally { mgrCreatingTeam.value = false }
+}
+
 // ========== 派单操作 ==========
 const openDispatchModal = async (order) => {
   selectedOrder.value = order
   activeTab.value = 'dispatch'
-  dispatchView.value = 'SELECT_NURSE'
   selectedNurse.value = null
+  selectedTeam.value = null
   nurseSearchQuery.value = ''
   const price = order.totalPrice || order.price || 0
   dispatchConfig.commission = price > 0 ? String(Math.round(price * 0.8)) : ''
   dispatchConfig.requirements = ''
   dispatchConfig.tasks = ['测量体温/血压', '翻身拍背', '协助进食/喂药']
-  await loadAvailableNurses()
+
+  if (order.careMode === 'TEAM') {
+    isTeamDispatch.value = true
+    dispatchView.value = 'SELECT_TEAM'
+    await loadAvailableTeams(order)
+  } else {
+    isTeamDispatch.value = false
+    dispatchView.value = 'SELECT_NURSE'
+    await loadAvailableNurses()
+  }
+}
+
+const loadAvailableTeams = async (order) => {
+  try {
+    const params = {}
+    if (order?.hospitalId) params.hospitalId = order.hospitalId
+    const res = await get(`${API_BASE}/dispatch/available-teams`, params, { showLoading: false, showError: false })
+    availableTeams.value = Array.isArray(res) ? res : []
+  } catch (e) {
+    availableTeams.value = []
+  }
+}
+
+const handleSelectTeam = (team) => {
+  selectedTeam.value = team
+}
+
+const handleTeamDispatchDirect = async () => {
+  if (!selectedTeam.value || !selectedOrder.value || submitting.value) return
+  submitting.value = true
+  try {
+    const orderId = selectedOrder.value._backendId || selectedOrder.value.id
+    await post(`${API_BASE}/dispatch/assign-team`, {
+      orderId: orderId,
+      teamId: selectedTeam.value.id
+    })
+    uni.showToast({ title: '班组派单成功', icon: 'success' })
+    selectedTeam.value = null
+    await loadPendingOrders()
+    dispatchView.value = 'ORDER_LIST'
+  } catch (e) {
+    uni.showToast({ title: e?.data?.error || e?.message || '派单失败', icon: 'none' })
+  } finally {
+    submitting.value = false
+  }
 }
 
 const loadAvailableNurses = async (query) => {
@@ -1556,34 +1884,48 @@ const toggleTask = (task) => {
 }
 
 const handleConfirmDispatch = async () => {
-  if (!selectedNurse.value || !selectedOrder.value || submitting.value) return
-  if (!dispatchConfig.commission) {
+  if (isTeamDispatch.value) {
+    if (!selectedTeam.value || !selectedOrder.value || submitting.value) return
+  } else {
+    if (!selectedNurse.value || !selectedOrder.value || submitting.value) return
+  }
+  if (!isTeamDispatch.value && !dispatchConfig.commission) {
     uni.showToast({ title: '请填写佣金', icon: 'none' })
     return
   }
-  if (!dispatchConfig.tasks.length) {
+  if (!isTeamDispatch.value && !dispatchConfig.tasks.length) {
     uni.showToast({ title: '请至少选择1个护理日志任务', icon: 'none' })
     return
   }
   submitting.value = true
   try {
     const orderId = selectedOrder.value._backendId || selectedOrder.value.id
-    const nurseId = selectedNurse.value.id
-    const res = await post(`${API_BASE}/dispatch/assign`, {
-      orderId,
-      nurseId,
-      commission: dispatchConfig.commission ? Number(dispatchConfig.commission) : undefined,
-      requirements: dispatchConfig.requirements || undefined,
-      tasks: dispatchConfig.tasks.length ? dispatchConfig.tasks.join(',') : undefined
-    })
-    if (res && res.id) {
-      uni.showToast({ title: '派单成功', icon: 'success' })
+
+    if (isTeamDispatch.value) {
+      const res = await post(`${API_BASE}/dispatch/assign-team`, {
+        orderId,
+        teamId: selectedTeam.value.id
+      })
+      uni.showToast({ title: '班组派单成功', icon: 'success' })
       await loadPendingOrders()
     } else {
-      uni.showToast({ title: '派单成功', icon: 'success' })
+      const nurseId = selectedNurse.value.id
+      const res = await post(`${API_BASE}/dispatch/assign`, {
+        orderId,
+        nurseId,
+        commission: dispatchConfig.commission ? Number(dispatchConfig.commission) : undefined,
+        requirements: dispatchConfig.requirements || undefined,
+        tasks: dispatchConfig.tasks.length ? dispatchConfig.tasks.join(',') : undefined
+      })
+      if (res && res.id) {
+        uni.showToast({ title: '派单成功', icon: 'success' })
+        await loadPendingOrders()
+      } else {
+        uni.showToast({ title: '派单成功', icon: 'success' })
+      }
     }
   } catch (e) {
-    uni.showToast({ title: '派单失败，请重试', icon: 'none' })
+    uni.showToast({ title: e?.message || '派单失败，请重试', icon: 'none' })
   } finally {
     submitting.value = false
     dispatchView.value = 'ORDER_LIST'
@@ -1896,6 +2238,84 @@ const handleLogout = () => {
 /* order-badge 复用 dpi-status-tag 颜色 */
 .order-badge.status-yellow { background: #fef3c7; color: #d97706; }
 .order-badge.status-orange { background: #ffedd5; color: #ea580c; }
+.order-badge-team { background: #ede9fe; color: #7c3aed; }
+.dpi-tag-team { background: #ede9fe; color: #7c3aed; }
+.team-avatar-box { background: linear-gradient(135deg, #7c3aed, #a855f7) !important; }
+.nurse-capacity-badge { font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 20rpx; background: #ede9fe; color: #7c3aed; }
+.btn-disabled { opacity: 0.5; pointer-events: none; }
+
+/* 班组选择卡片 */
+.team-order-summary { background: #fff; border-radius: 12rpx; padding: 16rpx 20rpx; margin-bottom: 16rpx; }
+.tos-label { font-size: 24rpx; color: #6b7280; }
+.team-select-list { display: flex; flex-direction: column; gap: 16rpx; padding-bottom: 140rpx; }
+.team-select-card { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 24rpx; border: 3rpx solid transparent; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.05); transition: all 0.2s; }
+.team-select-card:active { transform: scale(0.98); }
+.team-select-active { border-color: #7c3aed; background: #faf5ff; box-shadow: 0 4rpx 20rpx rgba(124,58,237,0.15); }
+.tsc-left { display: flex; gap: 16rpx; flex: 1; }
+.tsc-avatar { width: 80rpx; height: 80rpx; border-radius: 20rpx; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.tsc-avatar-text { font-size: 32rpx; color: #fff; font-weight: 700; }
+.tsc-info { flex: 1; display: flex; flex-direction: column; gap: 6rpx; }
+.tsc-row1 { display: flex; align-items: center; gap: 10rpx; }
+.tsc-name { font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.tsc-pattern { font-size: 20rpx; padding: 2rpx 12rpx; border-radius: 12rpx; background: #f3f4f6; color: #6b7280; }
+.tsc-row2 { display: flex; gap: 16rpx; }
+.tsc-meta { font-size: 24rpx; color: #6b7280; }
+.tsc-row3 { }
+.tsc-loc { font-size: 22rpx; color: #9ca3af; }
+.tsc-capacity-bar { display: flex; align-items: center; gap: 10rpx; margin-top: 4rpx; }
+.tsc-bar-bg { flex: 1; height: 10rpx; border-radius: 5rpx; background: #f3f4f6; overflow: hidden; }
+.tsc-bar-fill { height: 100%; border-radius: 5rpx; background: linear-gradient(90deg, #7c3aed, #a855f7); transition: width 0.3s; }
+.tsc-bar-text { font-size: 20rpx; color: #9ca3af; flex-shrink: 0; }
+.tsc-check { width: 48rpx; height: 48rpx; border-radius: 50%; background: #7c3aed; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: 12rpx; }
+.tsc-check-text { color: #fff; font-size: 28rpx; font-weight: 700; }
+
+/* 项目经理端班组管理 */
+.mgr-create-team-btn { background: #fff; border-radius: 16rpx; padding: 24rpx; text-align: center; margin-bottom: 16rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); }
+.mgr-create-team-btn:active { background: #fafafa; }
+.mgr-create-team-text { font-size: 28rpx; font-weight: 700; color: #7c3aed; }
+.mgr-team-form-card { background: #fff; border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); }
+.mgr-form-rows { display: flex; flex-direction: column; gap: 16rpx; }
+.mgr-form-item { display: flex; flex-direction: column; gap: 6rpx; }
+.mgr-form-label { font-size: 24rpx; color: #6b7280; font-weight: 500; }
+.mgr-form-input { height: 72rpx; background: #f9fafb; border: 2rpx solid #f3f4f6; border-radius: 12rpx; padding: 0 20rpx; font-size: 26rpx; color: #1f2937; line-height: 72rpx; }
+/* 换班时间配置样式 */
+.mgr-shift-time-config { background: #f9fafb; border-radius: 12rpx; padding: 16rpx 20rpx; }
+.mgr-shift-row { display: flex; align-items: center; margin-bottom: 12rpx; }
+.mgr-shift-row:last-child { margin-bottom: 0; }
+.mgr-shift-label { width: 80rpx; font-size: 24rpx; color: #6b7280; font-weight: 500; }
+.mgr-shift-input { flex: 1; height: 56rpx; background: #fff; border: 2rpx solid #e5e7eb; border-radius: 8rpx; padding: 0 16rpx; font-size: 26rpx; color: #1f2937; text-align: center; }
+.mgr-shift-sep { padding: 0 12rpx; font-size: 24rpx; color: #9ca3af; }
+.mgr-picker { color: #9ca3af; }
+.mgr-sp-row { display: flex; gap: 12rpx; }
+.mgr-sp-btn { flex: 1; height: 72rpx; border-radius: 12rpx; background: #f3f4f6; display: flex; align-items: center; justify-content: center; }
+.mgr-sp-active { background: linear-gradient(135deg, #7c3aed, #a855f7); }
+.mgr-sp-text { font-size: 26rpx; font-weight: 600; color: #6b7280; }
+.mgr-sp-active .mgr-sp-text { color: #fff; }
+.mgr-member-chips { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.mgr-member-chip { display: flex; align-items: center; gap: 6rpx; background: #ede9fe; padding: 8rpx 16rpx; border-radius: 20rpx; }
+.mgr-chip-name { font-size: 24rpx; color: #7c3aed; font-weight: 500; }
+.mgr-chip-remove { font-size: 22rpx; color: #a78bfa; }
+.mgr-add-chip { background: #f3f4f6; }
+.mgr-add-chip .mgr-chip-name { color: #6b7280; }
+.mgr-form-btns { display: flex; gap: 12rpx; margin-top: 20rpx; }
+.mgr-btn-cancel { flex: 1; height: 80rpx; border-radius: 16rpx; background: #f3f4f6; display: flex; align-items: center; justify-content: center; }
+.mgr-btn-submit { flex: 2; height: 80rpx; border-radius: 16rpx; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; }
+.mgr-btn-submit:active { transform: scale(0.97); }
+.mgr-btn-text { font-size: 28rpx; font-weight: 600; color: #6b7280; }
+.mgr-team-card { background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 12rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); }
+.mgr-team-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8rpx; }
+.mgr-team-name { font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.mgr-team-badge { font-size: 20rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #ede9fe; color: #7c3aed; }
+.mgr-team-meta { display: flex; gap: 16rpx; flex-wrap: wrap; margin-bottom: 6rpx; }
+.mgr-team-meta-item { font-size: 22rpx; color: #6b7280; }
+.mgr-team-location { font-size: 22rpx; color: #9ca3af; }
+.mgr-popup-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 2000; display: flex; align-items: flex-end; }
+.mgr-popup-sheet { width: 100%; background: #fff; border-radius: 24rpx 24rpx 0 0; padding: 24rpx; padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
+.mgr-popup-title { display: block; font-size: 30rpx; font-weight: 700; color: #1f2937; margin-bottom: 16rpx; }
+.mgr-pick-item { display: flex; justify-content: space-between; align-items: center; padding: 16rpx 8rpx; border-bottom: 1rpx solid #f9fafb; }
+.mgr-pick-item:active { background: #f9fafb; }
+.mgr-pick-name { font-size: 28rpx; font-weight: 600; color: #1f2937; }
+.mgr-pick-meta { font-size: 22rpx; color: #9ca3af; }
 .order-badge.status-blue { background: #dbeafe; color: #2563eb; }
 .order-badge.status-indigo { background: #eef2ff; color: #4338ca; }
 .order-badge.status-green { background: #dcfce7; color: #16a34a; }

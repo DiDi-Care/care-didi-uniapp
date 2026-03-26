@@ -37,7 +37,16 @@
           <view class="card-content">
             <view class="order-card-top">
               <text class="order-card-title">{{ item.serviceName || '护理服务' }}</text>
+              <text v-if="item.isTeamOrder" class="order-badge team-badge">免陪照护</text>
               <text :class="['order-badge', getStatusClassName(item.status)]">{{ getTagText(item.status) }}</text>
+            </view>
+            <view v-if="item.isTeamOrder" class="team-info-bar">
+              <text class="team-name-text">{{ item.teamName || '班组' }}</text>
+              <text class="team-sep">·</text>
+              <text v-if="item.isMyDuty" class="team-my-duty">我负责</text>
+              <text v-else class="team-nurse-text">负责：{{ item.nurseName || '-' }}</text>
+              <text v-if="item.shiftStatus === 'SHIFT_HANDOVER_PENDING'" class="team-shift-tag">换班中</text>
+              <text v-if="item.shiftCount > 0" class="team-shift-count">已换班{{ item.shiftCount }}次</text>
             </view>
             <view class="order-detail-rows">
               <view class="detail-row">
@@ -60,7 +69,7 @@
                   v-if="item.status === 'WAITING_NURSE_ACCEPT'"
                   class="action-btn action-btn-primary"
                   @click.stop="goDetail(item)"
-                ><text class="action-btn-text action-btn-text-white">接受订单</text></view>
+                ><text class="action-btn-text action-btn-text-white">{{ item.shiftStatus === 'SHIFT_HANDOVER_PENDING' ? '接受换班' : '接受订单' }}</text></view>
                 <view
                   v-if="item.status === 'PENDING_SERVICE'"
                   class="action-btn action-btn-primary"
@@ -72,6 +81,11 @@
                   :class="!item.hasApprovedLog || item.hasPendingTasks ? 'action-btn-status-disabled' : 'action-btn-success'"
                   @click.stop="handleCompleteService(item)"
                 ><text class="action-btn-text" :class="!item.hasApprovedLog || item.hasPendingTasks ? 'action-btn-text-muted' : 'action-btn-text-green'">{{ getCompleteLabel(item) }}</text></view>
+                <view
+                  v-if="item.status === 'IN_SERVICE' && item.isTeamOrder && item.isMyDuty"
+                  class="action-btn action-btn-shift"
+                  @click.stop="goShiftChange(item)"
+                ><text class="action-btn-text action-btn-text-white">换班</text></view>
                 <view
                   v-if="item.status === 'IN_SERVICE'"
                   class="action-btn action-btn-primary"
@@ -287,6 +301,11 @@ function formatCommission(item) {
   return '¥0.00'
 }
 
+function goShiftChange(item) {
+  if (!item?.id) return
+  uni.navigateTo({ url: `/pages/nurse/shift-change?orderId=${item.id}` })
+}
+
 function goDetail(item) {
   if (!item?.id) return
   uni.navigateTo({ url: `/pages/nurse/order-detail?id=${item.id}&from=orders&status=${status.value}` })
@@ -362,6 +381,15 @@ function goDetail(item) {
 .action-btn-text-green { color: #166534; }
 .action-btn-status-disabled { background: #f3f4f6; border: 2rpx solid #e5e7eb; opacity: 0.7; }
 .action-btn-text-muted { color: #9ca3af; }
+.action-btn-shift { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 4rpx 12rpx rgba(59,130,246,0.25); }
+.team-badge { background: #ede9fe; color: #7c3aed; }
+.team-info-bar { display: flex; align-items: center; gap: 8rpx; margin-bottom: 10rpx; flex-wrap: wrap; }
+.team-name-text { font-size: 22rpx; color: #7c3aed; font-weight: 600; }
+.team-sep { font-size: 22rpx; color: #d1d5db; }
+.team-nurse-text { font-size: 22rpx; color: #6b7280; }
+.team-shift-tag { font-size: 18rpx; padding: 2rpx 10rpx; border-radius: 8rpx; background: #fef3c7; color: #d97706; font-weight: 600; }
+.team-shift-count { font-size: 18rpx; color: #9ca3af; }
+.team-my-duty { font-size: 20rpx; padding: 2rpx 10rpx; border-radius: 8rpx; background: #dcfce7; color: #16a34a; font-weight: 600; }
 
 /* 加载更多 */
 .load-more-bar { padding: 24rpx 0 40rpx; text-align: center; }

@@ -62,6 +62,31 @@
         </view>
       </view>
 
+      <!-- 班组长管理入口 -->
+      <view v-if="isTeamLeader && nurseTeamId" class="card team-leader-card" @click="go(`/pages/nurse/team-dashboard?teamId=${nurseTeamId}`)">
+        <view class="tl-left">
+          <view class="tl-icon-wrap"><text class="tl-icon-text">组</text></view>
+          <view class="tl-info">
+            <text class="tl-title">班组管理</text>
+            <text class="tl-sub">查看成员状态、排班、换班记录</text>
+          </view>
+        </view>
+        <image class="tl-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+      </view>
+
+      <!-- 班组长待确认订单入口 -->
+      <view v-if="isTeamLeader && nurseTeamId && teamPendingCount > 0" class="card team-pending-card" @click="go(`/pages/nurse/team-pending-orders?teamId=${nurseTeamId}`)">
+        <view class="tl-left">
+          <view class="tl-icon-wrap tl-icon-pending"><text class="tl-icon-text">待</text></view>
+          <view class="tl-info">
+            <text class="tl-title">待确认订单</text>
+            <text class="tl-sub">有 {{ teamPendingCount }} 个订单等待您确认</text>
+          </view>
+        </view>
+        <view class="tl-badge">{{ teamPendingCount }}</view>
+        <image class="tl-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+      </view>
+
       <view class="section-head">
         <text class="section-title">待接单</text>
       </view>
@@ -115,6 +140,18 @@
         <text class="empty-sub">去抢单大厅接一单吧</text>
       </view>
       <view v-else-if="!loading" v-for="item in activeOrders" :key="item.id" class="order-card card card-press" @click="go(`/pages/nurse/order-detail?id=${item.id}&from=home`)">
+        <!-- 班组信息栏 -->
+        <view v-if="item.isTeamOrder || item.careMode === 'TEAM'" class="home-team-bar">
+          <text class="home-team-badge">免陪照护</text>
+          <text class="home-team-name">{{ item.teamName || '班组' }}</text>
+          <text class="home-team-sep">·</text>
+          <text v-if="item.isMyDuty" class="home-team-my">我负责</text>
+          <template v-else>
+            <text class="home-team-who">负责：{{ item.nurseName || '-' }}</text>
+            <text v-if="item.nursePhone" class="home-team-phone" @click.stop="callPhone(item.nursePhone)">{{ item.nursePhone }}</text>
+          </template>
+          <text v-if="item.shiftCount > 0" class="home-team-shift-count">换班{{ item.shiftCount }}次</text>
+        </view>
         <view class="order-row">
           <view>
             <text class="order-name">{{ item.serviceName || '护理服务' }}</text>
@@ -155,6 +192,13 @@
                 <text class="finish-service-btn-text">{{ getCompleteLabel(item) }}</text>
               </view>
               <view
+                v-if="(item.isTeamOrder || item.careMode === 'TEAM') && item.isMyDuty"
+                class="shift-change-btn"
+                @click.stop="go(`/pages/nurse/shift-change?orderId=${item.id}`)"
+              >
+                <text class="shift-change-btn-text">换班</text>
+              </view>
+              <view
                 class="write-log-btn"
                 @click.stop="go(`/pages/nurse/service-log-add?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
               >
@@ -179,6 +223,9 @@ import NurseTabbar from './components/NurseTabbar.vue'
 
 const nurseName = ref('李阿姨')
 const nurseRating = ref(4.9)
+const isTeamLeader = ref(false)
+const nurseTeamId = ref('')
+const teamPendingCount = ref(0)
 const serviceHours = ref(0)
 const todayIncome = ref('0.00')
 const monthIncome = ref('0.00')
@@ -201,6 +248,8 @@ onMounted(() => {
       const u = JSON.parse(raw)
       nurseName.value = u.nurseName || u.name || '李阿姨'
       nurseRating.value = Number(u.nurseRating || 4.9)
+      isTeamLeader.value = u.teamRole === 'LEADER'
+      nurseTeamId.value = u.teamId || ''
     } catch (e) {}
   }
 })
@@ -208,7 +257,7 @@ onMounted(() => {
 onShow(async () => {
   loading.value = true
   await loadOrders()
-  await Promise.all([loadNurseStats(), loadLogBadge()])
+  await Promise.all([loadNurseStats(), loadLogBadge(), loadTeamPendingCount()])
   loading.value = false
 })
 
@@ -240,6 +289,19 @@ async function loadLogBadge() {
     logBadgeCount.value = unreadRejected + unreadApproved + pendingTasks
   } catch (e) {
     logBadgeCount.value = 0
+  }
+}
+
+async function loadTeamPendingCount() {
+  if (!isTeamLeader.value || !nurseTeamId.value) {
+    teamPendingCount.value = 0
+    return
+  }
+  try {
+    const res = await get('/api/care/dispatch/team-pending-orders', { teamId: nurseTeamId.value }, { showLoading: false, showError: false })
+    teamPendingCount.value = Array.isArray(res) ? res.length : 0
+  } catch {
+    teamPendingCount.value = 0
   }
 }
 
@@ -341,6 +403,11 @@ function go(url) {
   uni.navigateTo({ url })
 }
 
+function callPhone(phone) {
+  if (!phone) return
+  uni.makePhoneCall({ phoneNumber: phone })
+}
+
 function formatDateTime(v) {
   if (!v) return '-'
   const d = new Date(v)
@@ -426,6 +493,33 @@ function formatPatientMeta(item) {
 .hero-stat-label { display: block; font-size: 20rpx; opacity: 0.85; }
 .hero-stat-value { display: block; margin-top: 8rpx; font-size: 30rpx; font-weight: 700; }
 .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; }
+
+.team-leader-card { display: flex; align-items: center; justify-content: space-between; padding: 24rpx !important; margin-bottom: 18rpx; }
+.team-leader-card:active { transform: scale(0.98); background: #fafafa; }
+.team-pending-card { display: flex; align-items: center; justify-content: space-between; padding: 24rpx !important; margin-bottom: 18rpx; background: linear-gradient(135deg, #fef3c7, #fde68a); border: 2rpx solid #f59e0b; }
+.team-pending-card:active { transform: scale(0.98); }
+.tl-icon-pending { background: linear-gradient(135deg, #f59e0b, #fbbf24) !important; }
+.tl-badge { min-width: 40rpx; height: 40rpx; background: #ef4444; border-radius: 20rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: #fff; font-weight: 700; padding: 0 10rpx; margin-right: 8rpx; }
+.tl-left { display: flex; align-items: center; gap: 16rpx; }
+.tl-icon-wrap { width: 72rpx; height: 72rpx; border-radius: 16rpx; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.tl-icon-text { font-size: 32rpx; color: #fff; font-weight: 700; }
+.tl-info { display: flex; flex-direction: column; }
+.tl-title { font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.tl-sub { font-size: 22rpx; color: #9ca3af; margin-top: 4rpx; }
+.tl-arrow { width: 24rpx; height: 24rpx; opacity: 0.3; }
+
+/* 首页班组信息栏 */
+.home-team-bar { display: flex; align-items: center; gap: 8rpx; flex-wrap: wrap; margin-bottom: 12rpx; padding-bottom: 12rpx; border-bottom: 1rpx solid #f3f4f6; }
+.home-team-badge { font-size: 18rpx; padding: 2rpx 10rpx; border-radius: 8rpx; background: #ede9fe; color: #7c3aed; font-weight: 600; }
+.home-team-name { font-size: 22rpx; color: #7c3aed; font-weight: 600; }
+.home-team-sep { font-size: 22rpx; color: #d1d5db; }
+.home-team-my { font-size: 20rpx; padding: 2rpx 10rpx; border-radius: 8rpx; background: #dcfce7; color: #16a34a; font-weight: 600; }
+.home-team-who { font-size: 22rpx; color: #6b7280; }
+.home-team-phone { font-size: 22rpx; color: #3b82f6; text-decoration: underline; margin-left: 4rpx; }
+.home-team-shift-count { font-size: 18rpx; color: #9ca3af; margin-left: auto; }
+.shift-change-btn { flex: 1; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border-radius: 14rpx; height: 74rpx; display: flex; align-items: center; justify-content: center; }
+.shift-change-btn:active { transform: scale(0.97); }
+.shift-change-btn-text { font-size: 28rpx; font-weight: 600; color: #fff; }
 .quick-item { display: flex; flex-direction: column; align-items: center; padding: 10rpx 6rpx; border-radius: 16rpx; transition: transform 0.16s ease, background-color 0.16s ease; }
 .quick-item:active { transform: scale(0.96); background: #f9fafb; }
 .quick-icon-wrap {

@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../Care-DiDi-Vue-SpringBoot/server"
+		}
+	],
+	"settings": {}
+}

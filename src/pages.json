@@ -162,6 +162,49 @@
       }
     },
     {
+      "path": "pages/nurse/shift-change",
+      "style": {
+        "navigationBarTitleText": "换班交接"
+      }
+    },
+    {
+      "path": "pages/nurse/shift-change-history",
+      "style": {
+        "navigationBarTitleText": "服务经手记录"
+      }
+    },
+    {
+      "path": "pages/nurse/team-dashboard",
+      "style": {
+        "navigationBarTitleText": "班组管理"
+      }
+    },
+    {
+      "path": "pages/nurse/team-schedule",
+      "style": {
+        "navigationBarTitleText": "排班管理"
+      }
+    },
+    {
+      "path": "pages/nurse/team-pending-orders",
+      "style": {
+        "navigationBarTitleText": "待确认订单",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/nurse/shift-change-confirm",
+      "style": {
+        "navigationBarTitleText": "确认接班"
+      }
+    },
+    {
+      "path": "pages/admin/team-settlement",
+      "style": {
+        "navigationBarTitleText": "班组结算"
+      }
+    },
+    {
       "path": "pages/nurse/mine",
       "style": {
         "navigationBarTitleText": "我的"
