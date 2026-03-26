@@ -2,7 +2,7 @@
   <view class="page">
     <!-- 订单摘要 -->
     <view class="card summary-card" v-if="orderInfo">
-      <text class="summary-title">{{ orderInfo.patientName || '患者' }} · {{ orderInfo.bedNumber }}床</text>
+      <text class="summary-title">{{ orderInfo.patientName || '患者' }}{{ orderInfo.bedNumber ? ' · ' + orderInfo.bedNumber + '床' : '' }}</text>
       <text class="summary-sub">{{ orderInfo.serviceName || '免陪照护' }} · 换班{{ periods.length > 0 ? periods.length - 1 : 0 }}次</text>
     </view>
 
@@ -111,20 +111,34 @@ const orderInfo = ref(null)
 const expandedId = ref('')
 
 let orderId = ''
+let teamId = ''
 
 onLoad(async (options) => {
   orderId = options?.orderId || ''
-  if (!orderId) return
+  teamId = options?.teamId || ''
+  if (!orderId && !teamId) { loading.value = false; return }
   loading.value = true
   try {
-    const [pRes, cRes, oRes] = await Promise.all([
-      get('/api/care/nurse/order-periods', { orderId }),
-      get('/api/care/nurse/shift-change/history', { orderId }),
-      get(`/api/care/orders/${orderId}`)
-    ])
-    periods.value = Array.isArray(pRes) ? pRes : []
-    changes.value = Array.isArray(cRes) ? cRes : []
-    orderInfo.value = oRes
+    if (orderId) {
+      const [pRes, cRes, oRes] = await Promise.all([
+        get('/api/care/nurse/order-periods', { orderId }),
+        get('/api/care/nurse/shift-change/history', { orderId }),
+        get(`/api/care/orders/${orderId}`)
+      ])
+      periods.value = Array.isArray(pRes) ? pRes : []
+      changes.value = Array.isArray(cRes) ? cRes : []
+      orderInfo.value = oRes
+    } else if (teamId) {
+      const [pRes, cRes, tRes] = await Promise.all([
+        get('/api/care/nurse/order-periods', { teamId }),
+        get('/api/care/nurse/shift-change/history', { teamId }),
+        get(`/api/care/teams/${teamId}`)
+      ])
+      periods.value = Array.isArray(pRes) ? pRes : []
+      changes.value = Array.isArray(cRes) ? cRes : []
+      const team = tRes?.team || tRes || {}
+      orderInfo.value = { patientName: team.teamName || '班组', bedNumber: '', serviceName: `${team.hospitalName || ''} · ${team.departmentName || ''}` }
+    }
   } catch (e) {
     // ignore
   } finally {

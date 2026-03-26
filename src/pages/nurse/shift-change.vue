@@ -12,44 +12,11 @@
         </view>
       </view>
 
-      <!-- 患者当前状态 -->
-      <view class="card">
-        <text class="card-label">患者当前状态 <text class="required">*</text></text>
-        <view class="form-grid">
-          <view class="form-item">
-            <text class="form-label">体温(℃)</text>
-            <input class="form-input" v-model="form.temperature" type="digit" placeholder="36.5" />
-          </view>
-          <view class="form-item">
-            <text class="form-label">收缩压</text>
-            <input class="form-input" v-model="form.bloodPressureHigh" type="number" placeholder="120" />
-          </view>
-          <view class="form-item">
-            <text class="form-label">舒张压</text>
-            <input class="form-input" v-model="form.bloodPressureLow" type="number" placeholder="80" />
-          </view>
-          <view class="form-item">
-            <text class="form-label">心率(次/分)</text>
-            <input class="form-input" v-model="form.heartRate" type="number" placeholder="75" />
-          </view>
-        </view>
-        <text class="form-label" style="margin-top:20rpx;">意识状态</text>
-        <view class="chip-row">
-          <view v-for="opt in consciousnessOptions" :key="opt.value"
-            :class="['chip', form.consciousnessLevel === opt.value ? 'chip-active' : '']"
-            @click="form.consciousnessLevel = opt.value">
-            <text class="chip-text">{{ opt.label }}</text>
-          </view>
-        </view>
-        <text class="form-label" style="margin-top:20rpx;">整体状态</text>
-        <view class="chip-row">
-          <view v-for="opt in conditionOptions" :key="opt.value"
-            :class="['chip', form.overallCondition === opt.value ? 'chip-active' : '']"
-            @click="form.overallCondition = opt.value">
-            <text class="chip-text">{{ opt.label }}</text>
-          </view>
-        </view>
-      </view>
+      <!-- 患者当前状态（暂时隐藏） -->
+      <!-- <view class="card">
+        <text class="card-label">患者当前状态</text>
+        ...
+      </view> -->
 
       <!-- 六维护理记录 -->
       <view class="card">
@@ -74,18 +41,11 @@
         <textarea class="form-textarea" v-model="form.serviceSummary" placeholder="简述本班次的服务情况..." :maxlength="500" />
       </view>
 
-      <!-- 交班方签名 -->
-      <view class="card">
-        <text class="card-label">交班方签名 <text class="required">*</text></text>
-        <text class="sign-hint">请在下方区域手写签名</text>
-        <view class="sign-canvas-wrap">
-          <canvas canvas-id="signCanvas" class="sign-canvas"
-            @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" />
-        </view>
-        <view class="sign-actions">
-          <view class="sign-clear-btn" @click="clearSign"><text class="sign-clear-text">清除</text></view>
-        </view>
-      </view>
+      <!-- 交班方签名（暂时隐藏） -->
+      <!-- <view class="card">
+        <text class="card-label">交班方签名</text>
+        ...
+      </view> -->
     </template>
 
     <!-- 底部按钮 -->
@@ -193,13 +153,7 @@ onLoad(async (options) => {
   } catch (e) {
     uni.showToast({ title: '加载失败', icon: 'none' })
   }
-  setTimeout(() => {
-    ctx = uni.createCanvasContext('signCanvas')
-    ctx.setStrokeStyle('#1f2937')
-    ctx.setLineWidth(3)
-    ctx.setLineCap('round')
-    ctx.setLineJoin('round')
-  }, 500)
+  // 签名画布暂时隐藏，无需初始化
 })
 
 function onTouchStart(e) {
@@ -237,21 +191,7 @@ function clearSign() {
 }
 
 function getSignatureBase64() {
-  return new Promise((resolve) => {
-    uni.canvasToTempFilePath({
-      canvasId: 'signCanvas',
-      success(res) {
-        const fs = uni.getFileSystemManager()
-        try {
-          const base64 = fs.readFileSync(res.tempFilePath, 'base64')
-          resolve('data:image/png;base64,' + base64)
-        } catch {
-          resolve('')
-        }
-      },
-      fail() { resolve('') }
-    })
-  })
+  return Promise.resolve('')
 }
 
 function formatLocation(item) {
@@ -261,18 +201,10 @@ function formatLocation(item) {
 function goBack() { uni.navigateBack() }
 
 function validate() {
-  if (!form.temperature && !form.consciousnessLevel) {
-    uni.showToast({ title: '请至少填写体温或意识状态', icon: 'none' })
-    return false
-  }
   let filled = 0
   nursingFields.forEach(f => { if (form[f.key]?.trim()) filled++ })
   if (filled < 1) {
     uni.showToast({ title: '请至少填写1项护理记录', icon: 'none' })
-    return false
-  }
-  if (!hasSigned.value) {
-    uni.showToast({ title: '请在签名区域签名', icon: 'none' })
     return false
   }
   return true
@@ -300,17 +232,10 @@ async function handleSubmit() {
   if (!selectedNurseId.value || submitting.value) return
   submitting.value = true
   try {
-    const signature = await getSignatureBase64()
     await post('/api/care/nurse/shift-change/submit', {
       orderId,
       teamId: order.value?.teamId,
       incomingNurseId: selectedNurseId.value,
-      temperature: form.temperature || null,
-      bloodPressureHigh: form.bloodPressureHigh || null,
-      bloodPressureLow: form.bloodPressureLow || null,
-      heartRate: form.heartRate || null,
-      consciousnessLevel: form.consciousnessLevel,
-      overallCondition: form.overallCondition,
       skinCondition: form.skinCondition,
       tubeCondition: form.tubeCondition,
       dietCondition: form.dietCondition,
@@ -318,12 +243,11 @@ async function handleSubmit() {
       safetyEmotion: form.safetyEmotion,
       medicationRecord: form.medicationRecord,
       keyNotes: form.keyNotes,
-      serviceSummary: form.serviceSummary,
-      outgoingSignature: signature
+      serviceSummary: form.serviceSummary
     })
     showPopup.value = false
     const targetName = availableNurses.value.find(n => n.id === selectedNurseId.value)?.name || '目标护工'
-    uni.showToast({ title: '已提交，等待 ' + targetName + ' 确认', icon: 'success', duration: 2000 })
+    uni.showToast({ title: '已成功换班给' + targetName, icon: 'success', duration: 2000 })
     setTimeout(() => {
       uni.reLaunch({ url: '/pages/nurse/index' })
     }, 1500)

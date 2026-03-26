@@ -62,16 +62,16 @@
         </view>
       </view>
 
-      <!-- 班组长管理入口 -->
-      <view v-if="isTeamLeader && nurseTeamId" class="card team-leader-card" @click="go(`/pages/nurse/team-dashboard?teamId=${nurseTeamId}`)">
-        <view class="tl-left">
+      <!-- 班组长快捷入口 -->
+      <view v-if="isTeamLeader && nurseTeamId" class="team-shortcut-row">
+        <view class="team-shortcut-card card" @click="go(`/pages/nurse/team-dashboard?teamId=${nurseTeamId}`)">
           <view class="tl-icon-wrap"><text class="tl-icon-text">组</text></view>
-          <view class="tl-info">
-            <text class="tl-title">班组管理</text>
-            <text class="tl-sub">查看成员状态、排班、换班记录</text>
-          </view>
+          <text class="team-shortcut-label">班组管理</text>
         </view>
-        <image class="tl-arrow" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
+        <view class="team-shortcut-card card" @click="go(`/pages/nurse/team-schedule?teamId=${nurseTeamId}`)">
+          <view class="tl-icon-wrap tl-icon-schedule"><text class="tl-icon-text">排</text></view>
+          <text class="team-shortcut-label">排班管理</text>
+        </view>
       </view>
 
       <!-- 班组长待确认订单入口 -->
@@ -102,6 +102,10 @@
         <text class="empty-tip">暂无待接单服务</text>
       </view>
       <view v-else v-for="item in waitingAcceptOrders" :key="`wait-${item.id}`" class="order-card card card-press waiting-card" @click="go(`/pages/nurse/order-detail?id=${item.id}&from=home`)">
+        <view v-if="item.careMode === 'TEAM' || item.status === 'WAITING_TEAM_ACCEPT'" class="home-team-bar">
+          <text class="home-team-badge">免陪照护</text>
+          <text class="home-team-name">{{ item.teamName || '班组' }}</text>
+        </view>
         <view class="order-row">
           <view>
             <text class="order-name">{{ item.serviceName || '护理服务' }}</text>
@@ -109,7 +113,7 @@
             <text class="order-location">{{ formatLocation(item) }}</text>
           </view>
           <view class="order-row-right">
-            <text class="status-tag" :style="getStatusBadgeStyle('WAITING_NURSE_ACCEPT')">{{ getStatusLabel('WAITING_NURSE_ACCEPT') }}</text>
+            <text class="status-tag" :style="getStatusBadgeStyle(item.status)">{{ getStatusLabel(item.status) }}</text>
             <image class="arrow-icon" src="/static/manager/icon-arrow-right.png" mode="aspectFit" />
           </view>
         </view>
@@ -120,13 +124,24 @@
           </view>
           <text class="order-amount">{{ formatAmount(item) }}</text>
         </view>
-        <view class="action-row">
+        <view v-if="item.status === 'WAITING_NURSE_ACCEPT'" class="action-row">
           <view class="reject-btn" :class="{ disabled: handlingOrderId === item.id }" @click="handleReject(item)">
             <text class="reject-btn-text">拒绝</text>
           </view>
           <view class="accept-btn" :class="{ disabled: handlingOrderId === item.id }" @click="handleAccept(item)">
             <text class="accept-btn-text">接受</text>
           </view>
+        </view>
+        <view v-else-if="item.status === 'WAITING_TEAM_ACCEPT' && isTeamLeader" class="action-row">
+          <view class="reject-btn" :class="{ disabled: handlingOrderId === item.id }" @click.stop="handleTeamReject(item)">
+            <text class="reject-btn-text">拒绝</text>
+          </view>
+          <view class="accept-btn" :class="{ disabled: handlingOrderId === item.id }" @click.stop="handleTeamAccept(item)">
+            <text class="accept-btn-text">确认接单</text>
+          </view>
+        </view>
+        <view v-else-if="item.status === 'WAITING_TEAM_ACCEPT'" class="action-row">
+          <text class="team-wait-hint">等待组长确认接单</text>
         </view>
       </view>
 
@@ -174,17 +189,17 @@
         </view>
         <view class="service-action-row" @click.stop>
           <view
-            v-if="item.status === 'PENDING_SERVICE'"
+            v-if="item.status === 'PENDING_SERVICE' && (item.careMode !== 'TEAM' || item.isMyDuty)"
             class="start-service-btn"
             :class="{ disabled: handlingOrderId === item.id }"
             @click.stop="handleStartService(item)"
           >
             <text class="start-service-btn-text">开始服务</text>
           </view>
-          <template v-else>
+          <template v-else-if="item.status === 'IN_SERVICE'">
             <view class="service-double-row">
               <view
-                v-if="item.hasAnyLog"
+                v-if="(item.careMode !== 'TEAM' || isTeamLeader) && item.hasAnyLog"
                 class="finish-service-btn"
                 :class="{ disabled: !item.hasApprovedLog || item.hasPendingTasks || handlingOrderId === item.id }"
                 @click.stop="handleCompleteService(item)"
@@ -199,6 +214,7 @@
                 <text class="shift-change-btn-text">换班</text>
               </view>
               <view
+                v-if="item.careMode !== 'TEAM' || item.isMyDuty"
                 class="write-log-btn"
                 @click.stop="go(`/pages/nurse/service-log-add?orderId=${item.id}&patientName=${encodeURIComponent(item.patientName || '')}`)"
               >
@@ -234,7 +250,7 @@ const loading = ref(true)
 const handlingOrderId = ref('')
 const logBadgeCount = ref(0)
 
-const waitingAcceptOrders = computed(() => orders.value.filter(i => i.status === 'WAITING_NURSE_ACCEPT'))
+const waitingAcceptOrders = computed(() => orders.value.filter(i => ['WAITING_TEAM_ACCEPT', 'WAITING_NURSE_ACCEPT'].includes(i.status)))
 const activeOrders = computed(() => orders.value.filter(i => ['PENDING_SERVICE', 'IN_SERVICE'].includes(i.status)))
 const displayNurseName = computed(() => {
   const name = String(nurseName.value || '').trim()
@@ -263,7 +279,7 @@ onShow(async () => {
 
 async function loadOrders() {
   const res = await get('/api/care/nurse/orders', {
-    statuses: 'WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE'
+    statuses: 'WAITING_TEAM_ACCEPT,WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE'
   }, { showLoading: false })
   orders.value = Array.isArray(res) ? res : []
 }
@@ -340,6 +356,58 @@ async function handleReject(item) {
     uni.showToast({ title: '已拒绝', icon: 'none' })
     await loadOrders()
   } catch (e) {
+  } finally {
+    handlingOrderId.value = ''
+  }
+}
+
+async function handleTeamAccept(item) {
+  if (!item?.id || handlingOrderId.value) return
+  const userInfo = JSON.parse(uni.getStorageSync('userInfo') || '{}')
+  handlingOrderId.value = item.id
+  try {
+    await post('/api/care/dispatch/team-accept', {
+      orderId: item.id,
+      acceptedBy: userInfo.nurseId || userInfo.id || '',
+      acceptedByName: userInfo.name || userInfo.nurseName || ''
+    }, { showLoading: true })
+    uni.showToast({ title: '已接单，已自动分配当班护工', icon: 'success' })
+    await loadOrders()
+    await loadTeamPendingCount()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '接单失败', icon: 'none' })
+  } finally {
+    handlingOrderId.value = ''
+  }
+}
+
+async function handleTeamReject(item) {
+  if (!item?.id || handlingOrderId.value) return
+  const confirmRes = await new Promise(resolve => {
+    uni.showModal({
+      title: '拒绝接单',
+      content: '确认要拒绝该班组订单吗？拒绝后将退回给项目经理重新派单。',
+      confirmText: '确认拒绝',
+      cancelText: '取消',
+      success: resolve,
+      fail: () => resolve({ confirm: false })
+    })
+  })
+  if (!confirmRes?.confirm) return
+  const userInfo = JSON.parse(uni.getStorageSync('userInfo') || '{}')
+  handlingOrderId.value = item.id
+  try {
+    await post('/api/care/dispatch/team-reject', {
+      orderId: item.id,
+      rejectedBy: userInfo.nurseId || userInfo.id || '',
+      rejectedByName: userInfo.name || userInfo.nurseName || '',
+      reason: '班组长拒绝接单'
+    }, { showLoading: true })
+    uni.showToast({ title: '已拒绝', icon: 'none' })
+    await loadOrders()
+    await loadTeamPendingCount()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '操作失败', icon: 'none' })
   } finally {
     handlingOrderId.value = ''
   }
@@ -494,6 +562,11 @@ function formatPatientMeta(item) {
 .hero-stat-value { display: block; margin-top: 8rpx; font-size: 30rpx; font-weight: 700; }
 .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; }
 
+.team-shortcut-row { display: flex; gap: 16rpx; margin-bottom: 18rpx; }
+.team-shortcut-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12rpx; padding: 28rpx 16rpx !important; }
+.team-shortcut-card:active { transform: scale(0.97); background: #fafafa; }
+.team-shortcut-label { font-size: 24rpx; font-weight: 600; color: #374151; }
+.tl-icon-schedule { background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important; }
 .team-leader-card { display: flex; align-items: center; justify-content: space-between; padding: 24rpx !important; margin-bottom: 18rpx; }
 .team-leader-card:active { transform: scale(0.98); background: #fafafa; }
 .team-pending-card { display: flex; align-items: center; justify-content: space-between; padding: 24rpx !important; margin-bottom: 18rpx; background: linear-gradient(135deg, #fef3c7, #fde68a); border: 2rpx solid #f59e0b; }
@@ -584,6 +657,7 @@ function formatPatientMeta(item) {
 .reject-btn-text { color: #e11d48; font-size: 24rpx; font-weight: 600; }
 .accept-btn-text { color: #fff; font-size: 28rpx; font-weight: 700; }
 .reject-btn.disabled, .accept-btn.disabled { opacity: 0.55; pointer-events: none; }
+.team-wait-hint { flex: 1; text-align: center; font-size: 24rpx; color: #d97706; padding: 16rpx 0; background: #fef3c7; border-radius: 12rpx; }
 .service-action-row { margin-top: 16rpx; }
 .service-double-row { width: 100%; display: flex; gap: 16rpx; }
 .start-service-btn,

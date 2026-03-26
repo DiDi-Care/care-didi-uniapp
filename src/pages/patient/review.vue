@@ -1,7 +1,37 @@
 <template>
   <view class="container">
-    <!-- 护工信息 -->
-    <view class="nurse-card" v-if="order">
+    <!-- 班组信息（免陪照护） -->
+    <view class="team-card" v-if="order && order.careMode === 'TEAM'">
+      <view class="team-header">
+        <view class="team-icon"><text class="team-icon-text">组</text></view>
+        <view class="team-header-info">
+          <text class="team-name">{{ order.teamName || '服务班组' }}</text>
+          <text class="team-service">{{ order.serviceName }}</text>
+        </view>
+      </view>
+      <view class="team-members" @click="teamExpanded = !teamExpanded">
+        <view class="team-members-header">
+          <text class="team-members-title">服务班组成员（{{ teamMembers.length }}人）</text>
+          <text class="team-expand-arrow" :class="{ expanded: teamExpanded }">›</text>
+        </view>
+        <view v-if="teamExpanded" class="team-members-list">
+          <view v-for="m in teamMembers" :key="m.id" class="team-member-row" @click.stop>
+            <view class="tm-avatar"><text class="tm-avatar-text">{{ (m.name || '?')[0] }}</text></view>
+            <text class="tm-name">{{ m.name }}</text>
+            <text class="tm-role" v-if="m.teamRole === 'LEADER'">组长</text>
+            <view v-if="m.phone" class="tm-phone-btn" @click.stop="callPhone(m.phone)">
+              <image class="tm-phone-icon" src="/static/manager/icon-phone.png" mode="aspectFit" />
+              <text class="tm-phone-text">{{ m.phone }}</text>
+            </view>
+          </view>
+          <view v-if="teamMembers.length === 0" class="team-member-empty">
+            <text class="team-member-empty-text">暂无成员信息</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <!-- 单护工信息（非免陪照护） -->
+    <view class="nurse-card" v-else-if="order">
       <view class="nurse-avatar">
         <text class="nurse-avatar-text">{{ order.nurseName ? order.nurseName[0] : '护' }}</text>
       </view>
@@ -87,6 +117,8 @@ const selectedTags = ref([])
 const submitting = ref(false)
 const isAppend = ref(false)
 const initialReview = ref(null)
+const teamMembers = ref([])
+const teamExpanded = ref(false)
 let orderId = null
 
 const ratingLabels = ['非常差', '较差', '一般', '满意', '非常满意']
@@ -116,7 +148,23 @@ const loadOrder = async () => {
   try {
     const res = await get(`/api/care/orders/${orderId}`, {}, { showLoading: false })
     order.value = res?.data || res
+    if (order.value?.careMode === 'TEAM' && order.value?.teamId) {
+      loadTeamMembers(order.value.teamId)
+    }
   } catch (e) {}
+}
+
+const loadTeamMembers = async (teamId) => {
+  try {
+    const res = await get(`/api/care/teams/${teamId}`, {}, { showLoading: false, showError: false })
+    teamMembers.value = Array.isArray(res?.members) ? res.members : []
+  } catch (e) {
+    teamMembers.value = []
+  }
+}
+
+const callPhone = (phone) => {
+  uni.makePhoneCall({ phoneNumber: phone })
 }
 
 const loadExistingReviews = async () => {
@@ -166,6 +214,11 @@ const submitReview = async () => {
       tags: selectedTags.value,
       type: isAppend.value ? 'APPEND' : 'INITIAL'
     }
+    if (order.value?.careMode === 'TEAM') {
+      body.teamId = order.value.teamId
+      body.teamName = order.value.teamName
+      body.teamMemberIds = teamMembers.value.map(m => m.id)
+    }
     if (order.value?.nurseId) body.nurseId = order.value.nurseId
     if (order.value?.nurseName) body.nurseName = order.value.nurseName
     if (order.value?.patientId) body.patientId = order.value.patientId
@@ -188,6 +241,160 @@ const submitReview = async () => {
   min-height: 100vh;
   background: #f5f7fa;
   padding-bottom: 160rpx;
+}
+
+/* 班组卡片 */
+.team-card {
+  background: linear-gradient(135deg, #FF6B35, #e85d2a);
+  padding: 32rpx;
+}
+
+.team-header {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.team-icon {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.team-icon-text {
+  font-size: 36rpx;
+  color: #fff;
+  font-weight: bold;
+}
+
+.team-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.team-name {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #fff;
+}
+
+.team-service {
+  font-size: 24rpx;
+  color: rgba(255,255,255,0.8);
+}
+
+.team-members {
+  background: rgba(255,255,255,0.14);
+  border-radius: 16rpx;
+  padding: 20rpx;
+}
+
+.team-members-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.team-members-title {
+  font-size: 24rpx;
+  color: rgba(255,255,255,0.75);
+  font-weight: 600;
+}
+
+.team-expand-arrow {
+  font-size: 32rpx;
+  color: rgba(255,255,255,0.6);
+  font-weight: 300;
+  transform: rotate(90deg);
+  transition: transform 0.25s;
+}
+
+.team-expand-arrow.expanded {
+  transform: rotate(270deg);
+}
+
+.team-members-list {
+  margin-top: 16rpx;
+}
+
+.team-member-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid rgba(255,255,255,0.1);
+}
+
+.team-member-row:last-child {
+  border-bottom: none;
+}
+
+.tm-avatar {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tm-avatar-text {
+  font-size: 24rpx;
+  color: #fff;
+  font-weight: 600;
+}
+
+.tm-name {
+  font-size: 26rpx;
+  color: #fff;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tm-role {
+  font-size: 20rpx;
+  color: #fff;
+  background: rgba(255,255,255,0.2);
+  padding: 2rpx 14rpx;
+  border-radius: 8rpx;
+  flex-shrink: 0;
+}
+
+.tm-phone-btn {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.tm-phone-icon {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.tm-phone-text {
+  font-size: 22rpx;
+  color: rgba(255,255,255,0.8);
+}
+
+.team-member-empty {
+  padding: 12rpx 0;
+  margin-top: 16rpx;
+}
+
+.team-member-empty-text {
+  font-size: 24rpx;
+  color: rgba(255,255,255,0.5);
 }
 
 .nurse-card {

@@ -62,8 +62,14 @@
         </view>
         <view v-if="patients.length === 0" class="empty-inline"><text class="empty-tip">暂无在服务患者</text></view>
         <view v-else v-for="p in patients" :key="p.id" class="patient-item">
-          <text class="patient-name">{{ p.name || '-' }}</text>
-          <text class="patient-bed">{{ p.bedNumber || '-' }}床</text>
+          <view class="patient-main">
+            <text class="patient-name">{{ p.name || '-' }}</text>
+            <text class="patient-bed">{{ p.bedNumber ? p.bedNumber + '床' : '' }}</text>
+          </view>
+          <view class="patient-sub">
+            <text class="patient-service">{{ p.serviceName || '' }}</text>
+            <text v-if="p.nurseName" class="patient-nurse">护工：{{ p.nurseName }}</text>
+          </view>
         </view>
       </view>
 
@@ -167,10 +173,14 @@ function goHandovers() {
 .dot-idle { background: #3b82f6; }
 .dot-off { background: #d1d5db; }
 
-.patient-item { display: flex; justify-content: space-between; align-items: center; padding: 12rpx 0; border-bottom: 1rpx solid #f9fafb; }
+.patient-item { display: flex; flex-direction: column; gap: 6rpx; padding: 14rpx 0; border-bottom: 1rpx solid #f3f4f6; }
 .patient-item:last-child { border-bottom: none; }
-.patient-name { font-size: 26rpx; color: #1f2937; font-weight: 500; }
-.patient-bed { font-size: 24rpx; color: #6b7280; }
+.patient-main { display: flex; align-items: center; gap: 12rpx; }
+.patient-name { font-size: 26rpx; color: #1f2937; font-weight: 600; }
+.patient-bed { font-size: 22rpx; color: #6b7280; background: #f3f4f6; padding: 2rpx 12rpx; border-radius: 8rpx; }
+.patient-sub { display: flex; gap: 16rpx; }
+.patient-service { font-size: 22rpx; color: #9ca3af; }
+.patient-nurse { font-size: 22rpx; color: #7c3aed; }
 
 .shortcut-row { display: flex; gap: 16rpx; }
 .shortcut-btn { flex: 1; background: #fff; border-radius: 16rpx; padding: 28rpx 0; text-align: center; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); }

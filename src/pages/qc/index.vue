@@ -236,108 +236,6 @@
           </view>
         </template>
 
-        <!-- 班组评分 Tab -->
-        <template v-if="activeTab === 'teams'">
-          <view class="team-score-header">
-            <text class="team-score-title">班组质量评分</text>
-            <text class="team-score-sub">对班组整体服务质量进行评分</text>
-          </view>
-
-          <!-- 月份选择 -->
-          <view class="card team-month-nav">
-            <view class="tm-btn" @click="teamMonthOffset--; loadTeamScores()"><text class="tm-btn-text">‹</text></view>
-            <text class="tm-label">{{ teamScoreMonth }}</text>
-            <view class="tm-btn" @click="teamMonthOffset++; loadTeamScores()"><text class="tm-btn-text">›</text></view>
-          </view>
-
-          <!-- 班组列表 -->
-          <view v-if="teamScoreLoading" class="card empty"><text class="empty-tip-sm">加载中...</text></view>
-          <view v-else-if="teamList.length === 0" class="card empty"><text class="empty-tip-sm">暂无班组数据</text></view>
-          <view v-else v-for="t in teamList" :key="t.teamId || t.id" class="card team-score-card">
-            <view class="tsc-header">
-              <view>
-                <text class="tsc-name">{{ t.teamName || '班组' }}</text>
-                <text class="tsc-hospital">{{ t.hospitalName }} · {{ t.departmentName }}</text>
-              </view>
-              <view v-if="t.overallScore" class="tsc-score-badge">
-                <text class="tsc-score-num">{{ t.overallScore.toFixed(1) }}</text>
-                <text class="tsc-score-label">综合</text>
-              </view>
-            </view>
-
-            <!-- 已有评分显示 -->
-            <view v-if="t.overallScore" class="tsc-scores">
-              <view class="tsc-score-item">
-                <text class="tsc-si-label">服务质量</text>
-                <view class="tsc-si-bar"><view class="tsc-si-fill" :style="{ width: (t.serviceQualityScore||0)*20+'%' }"></view></view>
-                <text class="tsc-si-num">{{ (t.serviceQualityScore||0).toFixed(1) }}</text>
-              </view>
-              <view class="tsc-score-item">
-                <text class="tsc-si-label">交班质量</text>
-                <view class="tsc-si-bar"><view class="tsc-si-fill fill-blue" :style="{ width: (t.handoverQualityScore||0)*20+'%' }"></view></view>
-                <text class="tsc-si-num">{{ (t.handoverQualityScore||0).toFixed(1) }}</text>
-              </view>
-              <view class="tsc-score-item">
-                <text class="tsc-si-label">响应速度</text>
-                <view class="tsc-si-bar"><view class="tsc-si-fill fill-green" :style="{ width: (t.responseTimeScore||0)*20+'%' }"></view></view>
-                <text class="tsc-si-num">{{ (t.responseTimeScore||0).toFixed(1) }}</text>
-              </view>
-              <view v-if="t.comments" class="tsc-comments">
-                <text class="tsc-comments-label">评语：</text>
-                <text class="tsc-comments-text">{{ t.comments }}</text>
-              </view>
-            </view>
-
-            <!-- 评分操作按钮 -->
-            <view class="tsc-actions">
-              <view class="tsc-btn tsc-btn-score" @click="openTeamScoreForm(t)">
-                <text class="tsc-btn-text">{{ t.overallScore ? '修改评分' : '评分' }}</text>
-              </view>
-              <view class="tsc-btn tsc-btn-logs" @click="openSubPage('TEAM_LOGS'); teamDetailId = t.teamId || t.id">
-                <text class="tsc-btn-text-sec">服务日志</text>
-              </view>
-              <view class="tsc-btn tsc-btn-handover" @click="openSubPage('TEAM_HANDOVERS'); teamDetailId = t.teamId || t.id">
-                <text class="tsc-btn-text-sec">交班记录</text>
-              </view>
-            </view>
-          </view>
-        </template>
-
-        <!-- 班组评分表单弹窗 -->
-        <view v-if="showTeamScoreModal" class="ts-modal-mask" @click="showTeamScoreModal = false">
-          <view class="ts-modal" @click.stop>
-            <view class="ts-modal-header">
-              <text class="ts-modal-title">{{ scoringTeam?.teamName }} - 评分</text>
-              <text class="ts-modal-close" @click="showTeamScoreModal = false">✕</text>
-            </view>
-            <scroll-view scroll-y class="ts-modal-body">
-              <view class="ts-form-group" v-for="dim in scoreDimensions" :key="dim.key">
-                <text class="ts-form-label">{{ dim.label }}</text>
-                <view class="ts-star-row">
-                  <view v-for="s in 5" :key="s" class="ts-star" @click="teamScoreForm[dim.key] = s">
-                    <text :class="['ts-star-icon', teamScoreForm[dim.key] >= s ? 'ts-star-active' : '']">★</text>
-                  </view>
-                  <text class="ts-star-val">{{ teamScoreForm[dim.key] || '-' }}/5</text>
-                </view>
-              </view>
-              <view class="ts-form-group">
-                <text class="ts-form-label">评语</text>
-                <textarea class="ts-textarea" v-model="teamScoreForm.comments" placeholder="请输入整体评价..." :maxlength="500" />
-              </view>
-              <view class="ts-form-group">
-                <text class="ts-form-label">改进建议</text>
-                <textarea class="ts-textarea" v-model="teamScoreForm.suggestions" placeholder="请输入改进建议（可选）..." :maxlength="500" />
-              </view>
-            </scroll-view>
-            <view class="ts-modal-footer">
-              <view class="ts-btn-cancel" @click="showTeamScoreModal = false"><text class="ts-btn-cancel-text">取消</text></view>
-              <view class="ts-btn-submit" :class="{ disabled: teamScoreSubmitting }" @click="submitTeamScore">
-                <text class="ts-btn-submit-text">{{ teamScoreSubmitting ? '提交中...' : '提交评分' }}</text>
-              </view>
-            </view>
-          </view>
-        </view>
-
         <template v-if="activeTab === 'mine'">
           <view class="mine-header">
             <view class="mine-user-row">
@@ -1183,31 +1081,6 @@ const getQcReviewRatingLabel = (r) => {
 const wsStats = ref({ monthlyAuditCount: 0, approvedCount: 0, rejectedCount: 0, passRate: 0, pendingCount: 0 })
 const previousView = ref('main')
 
-const teamList = ref([])
-const teamScoreLoading = ref(false)
-const teamMonthOffset = ref(0)
-const showTeamScoreModal = ref(false)
-const scoringTeam = ref(null)
-const teamScoreSubmitting = ref(false)
-const teamDetailId = ref('')
-const teamScoreForm = ref({
-  serviceQualityScore: 0,
-  handoverQualityScore: 0,
-  responseTimeScore: 0,
-  comments: '',
-  suggestions: ''
-})
-const scoreDimensions = [
-  { key: 'serviceQualityScore', label: '服务质量' },
-  { key: 'handoverQualityScore', label: '交班质量' },
-  { key: 'responseTimeScore', label: '响应速度' }
-]
-const teamScoreMonth = computed(() => {
-  const now = new Date()
-  const d = new Date(now.getFullYear(), now.getMonth() + teamMonthOffset.value, 1)
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
-})
-
 const nurseStatusNameMap = new Proxy({}, { get: (_, key) => getStatusLabel(key) })
 const getNurseOrderStatusClass = (status) => getStatusClass(status)
 
@@ -1265,7 +1138,6 @@ const navItems = [
   { id: 'audit', label: '审核', grayIcon: '/static/manager/home-gray.png', activeIcon: '/static/manager/home-active.png' },
   { id: 'orders', label: '订单', grayIcon: '/static/tabbar/order-gray.png', activeIcon: '/static/tabbar/order-active.png' },
   { id: 'nurses', label: '护工', grayIcon: '/static/manager/nurses-gray.png', activeIcon: '/static/manager/nurses-active.png' },
-  { id: 'teams', label: '班组', grayIcon: '/static/manager/shortcut-team.png', activeIcon: '/static/manager/shortcut-team.png' },
   { id: 'workspace', label: '工作区', grayIcon: '/static/manager/dispatch-gray.png', activeIcon: '/static/manager/dispatch-active.png' },
   { id: 'mine', label: '我的', grayIcon: '/static/manager/mine-gray.png', activeIcon: '/static/manager/mine-active.png' }
 ]
@@ -1552,64 +1424,9 @@ const switchTab = async (tab) => {
   searchKey.value = ''
   if (tab === 'audit') await loadLogs({ reset: true })
   if (tab === 'orders') { orderStatusFilter.value = 'ALL'; loadOrders(true) }
-  if (tab === 'teams') loadTeamScores()
 }
 
-async function loadTeamScores() {
-  teamScoreLoading.value = true
-  try {
-    const res = await get(`${API_BASE}/qc/team-scores`, { month: teamScoreMonth.value }, { showLoading: false, showError: false })
-    teamList.value = Array.isArray(res) ? res : (Array.isArray(res?.records) ? res.records : [])
-  } catch {
-    teamList.value = []
-  } finally {
-    teamScoreLoading.value = false
-  }
-}
 
-function openTeamScoreForm(team) {
-  scoringTeam.value = team
-  teamScoreForm.value = {
-    serviceQualityScore: team.serviceQualityScore || 0,
-    handoverQualityScore: team.handoverQualityScore || 0,
-    responseTimeScore: team.responseTimeScore || 0,
-    comments: team.comments || '',
-    suggestions: team.suggestions || ''
-  }
-  showTeamScoreModal.value = true
-}
-
-async function submitTeamScore() {
-  const f = teamScoreForm.value
-  if (!f.serviceQualityScore || !f.handoverQualityScore || !f.responseTimeScore) {
-    uni.showToast({ title: '请完成所有维度评分', icon: 'none' })
-    return
-  }
-  teamScoreSubmitting.value = true
-  try {
-    const overallScore = ((f.serviceQualityScore + f.handoverQualityScore + f.responseTimeScore) / 3)
-    await post(`${API_BASE}/qc/team-scores`, {
-      teamId: scoringTeam.value.teamId || scoringTeam.value.id,
-      teamName: scoringTeam.value.teamName,
-      scoreMonth: teamScoreMonth.value,
-      overallScore: Math.round(overallScore * 10) / 10,
-      serviceQualityScore: f.serviceQualityScore,
-      handoverQualityScore: f.handoverQualityScore,
-      responseTimeScore: f.responseTimeScore,
-      comments: f.comments,
-      suggestions: f.suggestions,
-      qcUserId: userInfo.value.id,
-      qcUserName: userInfo.value.name
-    })
-    uni.showToast({ title: '评分提交成功', icon: 'success' })
-    showTeamScoreModal.value = false
-    loadTeamScores()
-  } catch (e) {
-    uni.showToast({ title: e?.message || '提交失败', icon: 'none' })
-  } finally {
-    teamScoreSubmitting.value = false
-  }
-}
 const setNurseStatus = (val) => { nurseStatus.value = val }
 let auditSearchTimer = null
 const onAuditSearchInput = () => {

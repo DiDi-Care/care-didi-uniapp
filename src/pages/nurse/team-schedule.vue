@@ -216,9 +216,11 @@ async function loadData() {
     }
     members.value = memberList
 
-    if (Array.isArray(scheduleRes)) {
+    const scheduleList = Array.isArray(scheduleRes) ? scheduleRes
+      : Array.isArray(scheduleRes?.schedules) ? scheduleRes.schedules : []
+    if (scheduleList.length > 0) {
       const map = {}
-      scheduleRes.forEach(s => {
+      scheduleList.forEach(s => {
         const dateKey = s.scheduleDate ? fmtKey(new Date(s.scheduleDate)) : ''
         if (!dateKey) return
         map[dateKey] = {

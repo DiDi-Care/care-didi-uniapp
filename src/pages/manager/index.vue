@@ -902,7 +902,7 @@
         <view v-if="mgrTeams.length === 0 && !mgrShowCreateTeam" class="empty-center" style="padding:60rpx 0;">
           <text class="empty-label">暂无班组，请先创建</text>
         </view>
-        <view v-for="t in mgrTeams" :key="t.id" class="mgr-team-card">
+        <view v-for="t in mgrTeams" :key="t.id" class="mgr-team-card" @click="goTeamDetail(t)">
           <view class="mgr-team-header">
             <text class="mgr-team-name">{{ t.teamName }}</text>
             <text class="mgr-team-badge">{{ t.currentPatientCount }}/{{ t.maxPatients }}</text>
@@ -912,7 +912,10 @@
             <text class="mgr-team-meta-item">成员：{{ t.memberCount }}人</text>
             <text class="mgr-team-meta-item">{{ t.shiftPattern === 'THREE_SHIFT' ? '三班制' : '两班制' }}</text>
           </view>
-          <text class="mgr-team-location">{{ t.hospitalName || '-' }} · {{ t.departmentName || '-' }}</text>
+          <view class="mgr-team-detail-row">
+            <text class="mgr-team-location">{{ t.hospitalName || '-' }} · {{ t.departmentName || '-' }}</text>
+            <text class="mgr-team-arrow">›</text>
+          </view>
         </view>
       </view>
 
@@ -1652,6 +1655,10 @@ const goIdleNurses = () => {
   setNurseStatusFilter('IDLE')
 }
 
+const goTeamDetail = (team) => {
+  uni.navigateTo({ url: `/pages/nurse/team-dashboard?teamId=${team.id}` })
+}
+
 const setSubPage = (page) => {
   subPage.value = page
   if (page === 'team-performance') {
@@ -2302,13 +2309,16 @@ const handleLogout = () => {
 .mgr-btn-submit { flex: 2; height: 80rpx; border-radius: 16rpx; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; }
 .mgr-btn-submit:active { transform: scale(0.97); }
 .mgr-btn-text { font-size: 28rpx; font-weight: 600; color: #6b7280; }
-.mgr-team-card { background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 12rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); }
+.mgr-team-card { background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 12rpx; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.04); transition: background 0.15s; }
+.mgr-team-card:active { background: #f9fafb; transform: scale(0.985); }
 .mgr-team-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8rpx; }
 .mgr-team-name { font-size: 28rpx; font-weight: 700; color: #1f2937; }
 .mgr-team-badge { font-size: 20rpx; padding: 4rpx 14rpx; border-radius: 20rpx; background: #ede9fe; color: #7c3aed; }
 .mgr-team-meta { display: flex; gap: 16rpx; flex-wrap: wrap; margin-bottom: 6rpx; }
 .mgr-team-meta-item { font-size: 22rpx; color: #6b7280; }
+.mgr-team-detail-row { display: flex; justify-content: space-between; align-items: center; }
 .mgr-team-location { font-size: 22rpx; color: #9ca3af; }
+.mgr-team-arrow { font-size: 32rpx; color: #d1d5db; font-weight: 300; }
 .mgr-popup-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 2000; display: flex; align-items: flex-end; }
 .mgr-popup-sheet { width: 100%; background: #fff; border-radius: 24rpx 24rpx 0 0; padding: 24rpx; padding-bottom: calc(24rpx + env(safe-area-inset-bottom)); }
 .mgr-popup-title { display: block; font-size: 30rpx; font-weight: 700; color: #1f2937; margin-bottom: 16rpx; }

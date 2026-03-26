@@ -133,24 +133,43 @@
   <view class="bottom-bar" v-if="order">
     <view class="btn-back" @click="goBack">返回</view>
 
-    <template v-if="order.status === 'WAITING_NURSE_ACCEPT'">
+    <template v-if="order.status === 'WAITING_TEAM_ACCEPT' && isTeamLeader">
+      <view class="btn-danger" :class="{ disabled: actionLoading }" @click="handleTeamReject">拒绝</view>
+      <view class="btn-primary" :class="{ disabled: actionLoading }" @click="handleTeamAccept">确认接单</view>
+    </template>
+
+    <template v-else-if="order.status === 'WAITING_NURSE_ACCEPT'">
       <view class="btn-danger" :class="{ disabled: actionLoading }" @click="handleReject">拒绝</view>
       <view class="btn-primary" :class="{ disabled: actionLoading }" @click="handleAccept">接受</view>
     </template>
 
+    <template v-else-if="order.status === 'PENDING_SERVICE'">
+      <view
+        v-if="order.careMode === 'TEAM' ? isMyDuty : true"
+        class="btn-primary"
+        :class="{ disabled: actionLoading }"
+        @click="handleStartService"
+      >开始服务</view>
+    </template>
+
     <template v-else-if="order.status === 'IN_SERVICE'">
       <view
-        v-if="order.careMode === 'TEAM' && isMyDuty"
+        v-if="order.careMode === 'TEAM' ? isMyDuty : false"
         class="btn-shift"
         @click="goShiftChange"
       >换班</view>
       <view
-        v-if="completeFlag.hasAnyLog"
+        v-if="(order.careMode === 'TEAM' ? isTeamLeader : true) && completeFlag.hasAnyLog"
         class="btn-success"
         :class="{ disabled: !completeFlag.hasApprovedLog || completeFlag.hasPendingTasks || actionLoading }"
         @click="handleCompleteService"
       >{{ completeButtonLabel }}</view>
-      <view class="btn-primary" :class="{ disabled: actionLoading }" @click="goWriteLog">添加护理日志</view>
+      <view
+        v-if="order.careMode === 'TEAM' ? isMyDuty : true"
+        class="btn-primary"
+        :class="{ disabled: actionLoading }"
+        @click="goWriteLog"
+      >添加护理日志</view>
     </template>
   </view>
 </template>
@@ -167,6 +186,7 @@ const loadError = ref('')
 const currentNurseId = ref('')
 const logExpanded = ref(false)
 const actionLoading = ref(false)
+const isTeamLeader = ref(false)
 const completeFlag = ref({ hasAnyLog: false, hasApprovedLog: false, hasPendingAuditLog: false, hasPendingTasks: false })
 let orderId = null
 let fromPage = 'home'
@@ -181,6 +201,7 @@ onLoad((options) => {
     if (raw) {
       const u = JSON.parse(raw)
       currentNurseId.value = u.nurseId || u.id || ''
+      isTeamLeader.value = u.teamRole === 'LEADER'
     }
   } catch (e) {}
   if (orderId) {
@@ -234,7 +255,7 @@ const loadOrder = async () => {
 
 const checkMyDuty = async () => {
   try {
-    const res = await get('/api/care/nurse/orders', { statuses: 'IN_SERVICE', pageSize: 100 }, { showLoading: false, showError: false })
+    const res = await get('/api/care/nurse/orders', { statuses: 'PENDING_SERVICE,IN_SERVICE', pageSize: 100 }, { showLoading: false, showError: false })
     const records = res?.records || (Array.isArray(res) ? res : [])
     const match = records.find(r => r.id === orderId && r.isMyDuty === true)
     if (match) {
@@ -275,6 +296,22 @@ const goBack = () => {
     uni.reLaunch({ url: `/pages/nurse/orders?status=${fromStatus}` })
   } else {
     uni.reLaunch({ url: '/pages/nurse/index' })
+  }
+}
+
+const handleStartService = async () => {
+  if (!orderId || actionLoading.value) return
+  actionLoading.value = true
+  try {
+    await patch(`/api/care/orders/${orderId}/status`, { status: 'IN_SERVICE' }, { showLoading: true })
+    uni.showToast({ title: '已开始服务', icon: 'success' })
+    await loadOrder()
+    loadLogs()
+    loadCompleteFlag()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '操作失败', icon: 'none' })
+  } finally {
+    actionLoading.value = false
   }
 }
 
@@ -327,6 +364,56 @@ const handleReject = async () => {
     uni.showToast({ title: '已拒绝', icon: 'none' })
     setTimeout(() => uni.navigateBack(), 400)
   } catch (e) {
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+const handleTeamAccept = async () => {
+  if (!orderId || actionLoading.value) return
+  actionLoading.value = true
+  try {
+    const userInfo = JSON.parse(uni.getStorageSync('userInfo') || '{}')
+    await post('/api/care/dispatch/team-accept', {
+      orderId,
+      acceptedBy: userInfo.nurseId || userInfo.id || '',
+      acceptedByName: userInfo.name || userInfo.nurseName || ''
+    }, { showLoading: true })
+    uni.showToast({ title: '已接单', icon: 'success' })
+    await loadOrder()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '接单失败', icon: 'none' })
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+const handleTeamReject = async () => {
+  if (!orderId || actionLoading.value) return
+  const confirmRes = await new Promise(resolve => {
+    uni.showModal({
+      title: '拒绝接单',
+      content: '拒绝后订单将退回给项目经理重新派单，确认拒绝？',
+      confirmText: '确认拒绝',
+      cancelText: '取消',
+      success: resolve,
+      fail: () => resolve({ confirm: false })
+    })
+  })
+  if (!confirmRes?.confirm) return
+  actionLoading.value = true
+  try {
+    const userInfo = JSON.parse(uni.getStorageSync('userInfo') || '{}')
+    await post('/api/care/dispatch/team-reject', {
+      orderId,
+      rejectedBy: userInfo.nurseId || userInfo.id || '',
+      rejectedByName: userInfo.name || userInfo.nurseName || '',
+      reason: '班组长拒绝接单'
+    }, { showLoading: true })
+    uni.showToast({ title: '已拒绝', icon: 'none' })
+    setTimeout(() => uni.navigateBack(), 400)
+  } catch (e) {
+    uni.showToast({ title: e?.message || '操作失败', icon: 'none' })
   } finally {
     actionLoading.value = false
   }

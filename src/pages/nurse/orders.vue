@@ -164,7 +164,7 @@ onReachBottom(() => {
 })
 
 function mapStatusForApi() {
-  if (status.value === 'ALL') return 'WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE,COMPLETED'
+  if (status.value === 'ALL') return 'WAITING_TEAM_ACCEPT,WAITING_NURSE_ACCEPT,PENDING_SERVICE,IN_SERVICE,COMPLETED'
   return status.value
 }
 

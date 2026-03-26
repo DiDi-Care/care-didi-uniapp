@@ -6,6 +6,7 @@
 export const ORDER_STATUS_MAP = {
   PENDING_PAY:                 { label: '待支付',          className: 'status-yellow', borderColor: '#fbbf24', bg: '#fef3c7', color: '#d97706', barColor: '#fbbf24' },
   PENDING_ASSIGN:              { label: '待派单',          className: 'status-orange', borderColor: '#f97316', bg: '#ffedd5', color: '#ea580c', barColor: '#f97316' },
+  WAITING_TEAM_ACCEPT:         { label: '待组长确认',      className: 'status-amber',  borderColor: '#f59e0b', bg: '#fef3c7', color: '#d97706', barColor: '#f59e0b' },
   WAITING_NURSE_ACCEPT:        { label: '待接单',          className: 'status-blue',   borderColor: '#3b82f6', bg: '#dbeafe', color: '#2563eb', barColor: '#3b82f6' },
   PENDING_SERVICE:             { label: '待服务',          className: 'status-indigo', borderColor: '#6366f1', bg: '#eef2ff', color: '#4338ca', barColor: '#6366f1' },
   ASSIGNED:                    { label: '已派单',          className: 'status-blue',   borderColor: '#3b82f6', bg: '#dbeafe', color: '#2563eb', barColor: '#3b82f6' },
