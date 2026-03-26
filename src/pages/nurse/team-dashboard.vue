@@ -46,8 +46,8 @@
               <text v-if="m.teamRole === 'LEADER'" class="leader-tag">组长</text>
             </view>
             <text class="member-meta">
-              {{ m.currentShift === 'DAY' ? '白班' : m.currentShift === 'NIGHT' ? '晚班' : '休息' }} ·
-              {{ m.status === 'BUSY' ? '服务中' : m.status === 'IDLE' ? '空闲' : m.status === 'LEAVE' ? '请假' : '休息' }}
+              {{ m.currentShift === 'DAY' ? '今日白班' : m.currentShift === 'NIGHT' ? '今日夜班' : '今日不当班' }} ·
+              {{ m.status === 'BUSY' ? '服务中' : m.status === 'IDLE' ? '空闲' : m.status === 'LEAVE' ? '请假' : '休息中' }}
             </text>
           </view>
           <view class="member-status-dot" :class="m.status === 'BUSY' ? 'dot-busy' : m.status === 'IDLE' ? 'dot-idle' : 'dot-off'"></view>
