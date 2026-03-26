@@ -22,6 +22,10 @@ const BASE_URL = (() => {
  */
 export const request = (options = {}) => {
   const { url, method = 'GET', data, header = {}, showLoading = true, showError = true } = options
+	let url1 = url
+	// #ifdef MP-WEIXIN
+	url1 = url1.replace(/^\/api/, '')
+	// #endif
 
   // 加载提示
   if (showLoading) {
@@ -37,10 +41,9 @@ export const request = (options = {}) => {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
-
   return new Promise((resolve, reject) => {
     uni.request({
-      url: BASE_URL + url,
+      url: BASE_URL + url1,
       method,
       data,
       header: headers,
