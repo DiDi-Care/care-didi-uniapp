@@ -59,9 +59,10 @@
       >
         <!-- 微信图标 -->
         <view v-if="method.key === 'wechat'" class="method-icon-wrap wechat-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>
-          </svg>
+          </svg> -->
+		  <image style="width: 50rpx; height: 50rpx;" src="/src/static/images/wechat.png"></image>
         </view>
         <!-- 支付宝图标 -->
         <view v-if="method.key === 'alipay'" class="method-icon-wrap alipay-icon">
@@ -97,7 +98,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { get, patch } from '../../utils/request.js'
+import { get, patch, post } from '../../utils/request.js'
 
 const order = ref(null)
 const loadError = ref('')
@@ -111,7 +112,7 @@ const displayService = ref('')
 
 const payMethods = [
   { key: 'wechat', icon: '💚', name: '微信支付' },
-  { key: 'alipay', icon: '💙', name: '支付宝' }
+  // { key: 'alipay', icon: '💙', name: '支付宝' }
 ]
 
 onLoad(async (options) => {
@@ -156,16 +157,35 @@ const confirmPay = async () => {
   if (paying.value) return
   paying.value = true
   try {
-    // 支付成功：PENDING_PAY → PENDING_ASSIGN
-    await patch(`/api/care/orders/${orderId}/status`, {
-      status: 'PENDING_ASSIGN',
+    const result = await post(`/api/care/pay/order/${orderId}`, {
       paymentMethod: selectedMethod.value
     })
-    uni.showToast({ title: '支付成功', icon: 'success' })
-    setTimeout(() => {
-      // 跳转到订单详情页
-      uni.redirectTo({ url: `/pages/patient/order-detail?id=${orderId}` })
-    }, 1500)
+							
+	uni.getProvider({
+		service: 'payment',
+		success: function (res) {
+			uni.requestPayment({
+				"provider": "wxpay",  //固定值为"wxpay"
+				"timeStamp": result.timeStamp,
+				"nonceStr": result.nonceStr,
+				"package": result.packageValue,
+				"signType": 'MD5',
+				"paySign": result.paySign,
+				success: function (res) {
+					uni.showToast({ title: '支付成功', icon: 'success' })
+					setTimeout(() => {
+						// 跳转到订单详情页
+						uni.redirectTo({ url: `/pages/patient/order-detail?id=${orderId}` })
+					}, 1500)
+				},
+				fail: function (err) {
+					console.log(err);
+					uni.showToast({ title: '支付未完成', icon: 'none' })
+				}
+			});
+		}
+	});
+
   } catch (e) {
     uni.showToast({ title: '支付失败，请重试', icon: 'none' })
   } finally {
