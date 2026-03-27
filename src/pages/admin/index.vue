@@ -36,46 +36,67 @@
             </view>
           </view>
 
-          <!-- 统计卡片 -->
-          <view class="stats-cards">
-            <view class="stat-card-mini" @click="openSubPage('ORDER_LIST')">
-              <text class="stat-mini-num blue">{{ displayMetrics.inServiceCount }}</text>
-              <text class="stat-mini-label">服务中</text>
+          <!-- 医院选择 -->
+          <view class="hospital-select-row" @click="showHospitalPicker = true">
+            <text class="hospital-select-label">机构: {{ selectedHospital ? selectedHospital.name : '全部医院' }}</text>
+            <text class="hospital-select-arrow">▾</text>
+          </view>
+
+          <!-- 日期筛选器 -->
+          <view class="date-filter-wrap">
+            <view class="date-mode-tabs">
+              <text :class="['date-mode-tab', dateMode === 'DAY' && 'active']" @click="switchDateMode('DAY')">日</text>
+              <text :class="['date-mode-tab', dateMode === 'MONTH' && 'active']" @click="switchDateMode('MONTH')">月</text>
+              <text :class="['date-mode-tab', dateMode === 'YEAR' && 'active']" @click="switchDateMode('YEAR')">年</text>
             </view>
-            <view class="stat-card-mini">
-              <text class="stat-mini-num green">{{ displayMetrics.completedCount }}</text>
-              <text class="stat-mini-label">已完成</text>
-            </view>
-            <view class="stat-card-mini">
-              <text class="stat-mini-num orange">{{ displayMetrics.pendingCount }}</text>
-              <text class="stat-mini-label">待处理</text>
-            </view>
-            <view class="stat-card-mini" @click="switchTab('nurses')">
-              <text class="stat-mini-num indigo">{{ displayMetrics.totalNurses }}</text>
-              <text class="stat-mini-label">总护工</text>
+            <view class="date-nav-row">
+              <text class="date-nav-btn" @click="handleDatePrev">‹ 上一{{ dateModeLabel }}</text>
+              <view class="date-nav-center" @click="openDatePicker">
+                <text class="date-nav-display">{{ dateDisplay }}</text>
+                <text class="date-nav-hint">点击切换日期</text>
+              </view>
+              <text class="date-nav-btn" @click="handleDateNext">下一{{ dateModeLabel }} ›</text>
             </view>
           </view>
 
-          <!-- 财务概览 -->
-          <view class="section-title">财务概览</view>
-          <view class="fee-cards">
-            <view class="fee-card fee-card-total">
-              <text class="fee-card-num">¥{{ formatMoney(displayFinance.collected) }}</text>
-              <text class="fee-card-label">已收款</text>
-            </view>
-            <view class="fee-card fee-card-settled">
-              <text class="fee-card-num">¥{{ formatMoney(displayFinance.uncollected) }}</text>
-              <text class="fee-card-label">待收款</text>
-            </view>
-            <view class="fee-card fee-card-pending">
-              <text class="fee-card-num">¥{{ formatMoney(displayFinance.refunded) }}</text>
-              <text class="fee-card-label">已退款</text>
+          <!-- 概览统计 -->
+          <view class="overview-stats-card">
+            <view class="overview-grid">
+              <view class="overview-item">
+                <text class="overview-num">{{ displayMetrics.pendingCount || 0 }}</text>
+                <text class="overview-label">待签约数</text>
+              </view>
+              <view class="overview-item">
+                <text class="overview-num">{{ displayMetrics.inServiceCount || 0 }}</text>
+                <text class="overview-label">已签约数</text>
+              </view>
+              <view class="overview-item">
+                <text class="overview-num">{{ displayMetrics.completedCount || 0 }}</text>
+                <text class="overview-label">出院人数</text>
+              </view>
+              <view class="overview-item">
+                <text class="overview-num orange">{{ formatMoney(displayFinance.uncollected) }}</text>
+                <text class="overview-label">未收金额</text>
+              </view>
+              <view class="overview-item">
+                <text class="overview-num orange">{{ formatMoney(displayFinance.collected) }}</text>
+                <text class="overview-label">收款总金额</text>
+              </view>
+              <view class="overview-item">
+                <text class="overview-num orange">{{ formatMoney(displayFinance.refunded) }}</text>
+                <text class="overview-label">退款总金额</text>
+              </view>
             </view>
           </view>
 
           <!-- 订单状态分布 -->
-          <view class="section-title" style="margin-top: 24rpx;">订单状态分布</view>
           <view class="status-dist-card">
+            <view class="dist-card-header">
+              <text class="dist-card-title">订单状态详情</text>
+              <view class="dist-card-more">
+                <view class="dot" /><view class="dot" /><view class="dot" />
+              </view>
+            </view>
             <view class="dist-grid">
               <view class="dist-item" v-for="item in displayStatusDist" :key="item.label">
                 <text class="dist-count" :style="{ color: item.color }">{{ item.count }}</text>
@@ -84,21 +105,6 @@
             </view>
           </view>
 
-          <!-- 最新服务日志 -->
-          <view class="section-title">最新服务日志</view>
-          <view v-if="latestLogs.length === 0" class="empty">暂无日志数据</view>
-          <view v-for="log in latestLogs.slice(0, 5)" :key="log.id" class="log-card" @click="openLogDetail(log)">
-            <view class="log-top">
-              <text class="log-name">{{ log.nurseName || '护工' }}</text>
-              <text :class="['tag', log.isAbnormal ? 'pending' : 'done']">{{ log.isAbnormal ? '异常反馈' : '常规记录' }}</text>
-            </view>
-            <text class="meta">{{ log.departmentName || '-' }} · {{ log.bedNumber ? log.bedNumber + '床' : '-' }}</text>
-            <text class="log-content ellipsis-1">{{ log.content || '暂无内容' }}</text>
-            <view class="go-row">
-              <text class="go-order">{{ formatDateTime(log.serviceTime) }}</text>
-              <text class="go">查看详情 ></text>
-            </view>
-          </view>
         </template>
 
         <!-- ========== Tab 2: 工作中心 ========== -->
@@ -119,15 +125,28 @@
               <view class="ws-stats-divider" />
               <view class="ws-stats-item">
                 <text class="ws-stats-item-num orange">{{ displayMetrics.pendingCount }}</text>
-                <text class="ws-stats-item-label">待处理</text>
+                <text class="ws-stats-item-label">待分配</text>
               </view>
             </view>
           </view>
 
           <view class="ws-tools-card">
+            <text class="ws-tools-title">订单管理</text>
             <view class="ws-tool-grid">
               <view class="ws-tool" v-for="tool in workCenterModules" :key="tool.key" @click="openSubPage(tool.key)">
-                <view :class="['ws-tool-icon', tool.color]">
+                <view class="ws-tool-icon-wrap">
+                  <image :src="tool.icon" class="ws-tool-img" mode="aspectFit" />
+                </view>
+                <text class="ws-tool-label">{{ tool.label }}</text>
+              </view>
+            </view>
+          </view>
+
+          <view class="ws-tools-card" style="margin-top: 16rpx;">
+            <text class="ws-tools-title">业务管理</text>
+            <view class="ws-tool-grid">
+              <view class="ws-tool" v-for="tool in bizModules" :key="tool.key" @click="openSubPage(tool.key)">
+                <view class="ws-tool-icon-wrap">
                   <image :src="tool.icon" class="ws-tool-img" mode="aspectFit" />
                 </view>
                 <text class="ws-tool-label">{{ tool.label }}</text>
@@ -940,6 +959,86 @@
         <text class="tab-bar-label">{{ item.label }}</text>
       </view>
     </view>
+    <!-- 日期选择弹窗 -->
+    <view v-if="showDatePicker" class="dp-mask" @click="showDatePicker = false">
+      <view class="dp-sheet" @click.stop>
+        <view class="dp-header">
+          <text class="dp-title">{{ dateMode === 'DAY' ? '选择日期' : dateMode === 'MONTH' ? '选择月份' : '选择年份' }}</text>
+          <text class="dp-close" @click="showDatePicker = false">✕</text>
+        </view>
+
+        <!-- DAY 模式：日历 -->
+        <template v-if="dateMode === 'DAY'">
+          <view class="dp-month-nav">
+            <text class="dp-arrow" @click="dpChangeMonth(-1)">‹</text>
+            <text class="dp-month-label">{{ dpYear }}年{{ dpMonth }}月</text>
+            <text :class="['dp-arrow', dpMonthNextDisabled && 'disabled']" @click="!dpMonthNextDisabled && dpChangeMonth(1)">›</text>
+          </view>
+          <view class="dp-weekdays">
+            <text v-for="w in ['日','一','二','三','四','五','六']" :key="w" class="dp-wd">{{ w }}</text>
+          </view>
+          <view class="dp-days">
+            <view v-for="(_, i) in dpStartDow" :key="'e'+i" class="dp-day-cell" />
+            <view v-for="day in dpDaysInMonth" :key="day"
+              :class="['dp-day-cell', dpIsDaySelected(day) && 'selected', dpIsDayDisabled(day) && 'disabled']"
+              @click="!dpIsDayDisabled(day) && dpSelectDay(day)">
+              <text class="dp-day-text">{{ day }}</text>
+            </view>
+          </view>
+        </template>
+
+        <!-- MONTH 模式：月份网格 -->
+        <template v-if="dateMode === 'MONTH'">
+          <view class="dp-month-nav">
+            <text class="dp-arrow" @click="dpPickerYear--">‹</text>
+            <text class="dp-month-label">{{ dpPickerYear }}年</text>
+            <text :class="['dp-arrow', dpPickerYear >= todayDate.getFullYear() && 'disabled']"
+              @click="dpPickerYear < todayDate.getFullYear() && dpPickerYear++">›</text>
+          </view>
+          <view class="dp-month-grid">
+            <view v-for="m in 12" :key="m"
+              :class="['dp-month-cell', dpIsMonthSelected(m) && 'selected', dpIsMonthDisabled(m) && 'disabled']"
+              @click="!dpIsMonthDisabled(m) && dpSelectMonth(m)">
+              <text class="dp-month-text">{{ m }}月</text>
+            </view>
+          </view>
+        </template>
+
+        <!-- YEAR 模式：年份网格 -->
+        <template v-if="dateMode === 'YEAR'">
+          <view class="dp-month-nav">
+            <text class="dp-arrow" @click="dpYearPageStart -= 12">‹</text>
+            <text class="dp-month-label">{{ dpYearPageStart }} - {{ dpYearPageStart + 11 }}</text>
+            <text :class="['dp-arrow', dpYearPageStart + 12 > todayDate.getFullYear() && 'disabled']"
+              @click="dpYearPageStart + 12 <= todayDate.getFullYear() && (dpYearPageStart += 12)">›</text>
+          </view>
+          <view class="dp-month-grid">
+            <view v-for="i in 12" :key="i"
+              :class="['dp-month-cell', dpIsYearSelected(dpYearPageStart + i - 1) && 'selected', dpIsYearDisabled(dpYearPageStart + i - 1) && 'disabled']"
+              @click="!dpIsYearDisabled(dpYearPageStart + i - 1) && dpSelectYear(dpYearPageStart + i - 1)">
+              <text class="dp-month-text">{{ dpYearPageStart + i - 1 }}</text>
+            </view>
+          </view>
+        </template>
+      </view>
+    </view>
+
+    <!-- 医院选择弹窗 -->
+    <view v-if="showHospitalPicker" class="dp-mask" @click="showHospitalPicker = false">
+      <view class="dp-sheet" @click.stop>
+        <view class="dp-header">
+          <text class="dp-title">选择机构</text>
+          <text class="dp-close" @click="showHospitalPicker = false">✕</text>
+        </view>
+        <view class="hp-item" :class="{ active: !selectedHospital }" @click="selectHospital(null)">
+          <text class="hp-name">全部医院</text>
+        </view>
+        <view v-for="h in allHospitals" :key="h.id" class="hp-item" :class="{ active: selectedHospital && selectedHospital.id === h.id }" @click="selectHospital(h)">
+          <text class="hp-name">{{ h.name }}</text>
+          <text class="hp-meta">{{ h.district || h.city || '' }}{{ h.level ? ' · ' + h.level : '' }}</text>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -996,6 +1095,120 @@ const orderDetailLogs = ref([])
 const orderDetailLogsLoading = ref(false)
 const profileForm = ref({ name: '管理员', phone: '13800000000', area: '全院管理', idNo: '420***********3210' })
 
+// ========== 医院选择 ==========
+const allHospitals = ref([])
+const selectedHospital = ref(null)
+const showHospitalPicker = ref(false)
+
+const loadHospitals = async () => {
+  try {
+    const res = await get(`${API_BASE}/hospitals`, null, { showLoading: false, showError: false })
+    if (Array.isArray(res)) allHospitals.value = res
+  } catch (e) {}
+}
+
+const selectHospital = (h) => {
+  selectedHospital.value = h
+  showHospitalPicker.value = false
+}
+
+// ========== 日期筛选器 ==========
+const dateMode = ref('DAY')
+const dateBase = ref(new Date())
+
+const dateModeLabel = computed(() => ({ DAY: '日', MONTH: '月', YEAR: '年' }[dateMode.value]))
+
+const dateDisplay = computed(() => {
+  const d = dateBase.value
+  const y = d.getFullYear()
+  const m = d.getMonth() + 1
+  const day = d.getDate()
+  if (dateMode.value === 'DAY') return `${y}年${m}月${day}日`
+  if (dateMode.value === 'MONTH') return `${y}年${m}月`
+  return `${y}年`
+})
+
+const switchDateMode = (mode) => {
+  dateMode.value = mode
+}
+
+const handleDatePrev = () => {
+  const d = new Date(dateBase.value)
+  if (dateMode.value === 'DAY') d.setDate(d.getDate() - 1)
+  else if (dateMode.value === 'MONTH') d.setMonth(d.getMonth() - 1)
+  else d.setFullYear(d.getFullYear() - 1)
+  dateBase.value = d
+}
+
+const handleDateNext = () => {
+  const d = new Date(dateBase.value)
+  if (dateMode.value === 'DAY') d.setDate(d.getDate() + 1)
+  else if (dateMode.value === 'MONTH') d.setMonth(d.getMonth() + 1)
+  else d.setFullYear(d.getFullYear() + 1)
+  dateBase.value = d
+}
+
+// ========== 日期选择弹窗 ==========
+const todayDate = new Date()
+const showDatePicker = ref(false)
+const dpPickerYear = ref(todayDate.getFullYear())
+const dpPickerMonth = ref(todayDate.getMonth())
+const dpYearPageStart = ref(Math.floor(todayDate.getFullYear() / 12) * 12)
+
+const dpYear = computed(() => dpPickerYear.value)
+const dpMonth = computed(() => dpPickerMonth.value + 1)
+const dpStartDow = computed(() => new Date(dpPickerYear.value, dpPickerMonth.value, 1).getDay())
+const dpDaysInMonth = computed(() => new Date(dpPickerYear.value, dpPickerMonth.value + 1, 0).getDate())
+const dpMonthNextDisabled = computed(() => {
+  const ty = todayDate.getFullYear(), tm = todayDate.getMonth()
+  return dpPickerYear.value >= ty && dpPickerMonth.value >= tm
+})
+
+const openDatePicker = () => {
+  const d = dateBase.value
+  dpPickerYear.value = d.getFullYear()
+  dpPickerMonth.value = d.getMonth()
+  dpYearPageStart.value = Math.floor(d.getFullYear() / 12) * 12
+  showDatePicker.value = true
+}
+
+const dpChangeMonth = (delta) => {
+  const d = new Date(dpPickerYear.value, dpPickerMonth.value + delta, 1)
+  dpPickerYear.value = d.getFullYear()
+  dpPickerMonth.value = d.getMonth()
+}
+
+const dpIsDaySelected = (day) => {
+  const d = dateBase.value
+  return d.getFullYear() === dpPickerYear.value && d.getMonth() === dpPickerMonth.value && d.getDate() === day
+}
+const dpIsDayDisabled = (day) => {
+  return new Date(dpPickerYear.value, dpPickerMonth.value, day) > todayDate
+}
+const dpSelectDay = (day) => {
+  dateBase.value = new Date(dpPickerYear.value, dpPickerMonth.value, day)
+  showDatePicker.value = false
+}
+
+const dpIsMonthSelected = (m) => {
+  const d = dateBase.value
+  return d.getFullYear() === dpPickerYear.value && d.getMonth() === m - 1
+}
+const dpIsMonthDisabled = (m) => {
+  return new Date(dpPickerYear.value, m - 1, 1) > todayDate
+}
+const dpSelectMonth = (m) => {
+  dateBase.value = new Date(dpPickerYear.value, m - 1, 1)
+  showDatePicker.value = false
+}
+
+const dpIsYearSelected = (y) => dateBase.value.getFullYear() === y
+const dpIsYearDisabled = (y) => y > todayDate.getFullYear()
+const dpSelectYear = (y) => {
+  dateBase.value = new Date(y, 0, 1)
+  showDatePicker.value = false
+}
+
 // ========== 搜索与筛选 ==========
 const nurseSearchKey = ref('')
 const nurseStatusFilter = ref('')
@@ -1014,19 +1227,27 @@ const orderNoMore = ref(false)
 const MOCK_METRICS = { inServiceCount: 32, completedCount: 105, pendingCount: 8, totalNurses: 45 }
 const MOCK_FINANCE = { collected: 133110, uncollected: 2580, refunded: 4150, totalRevenue: 133110, avgOrderPrice: 300 }
 const MOCK_STATUS_DIST = [
-  { label: '待支付', count: 1, color: '#fbbf24' },
-  { label: '待派单', count: 3, color: '#f97316' },
-  { label: '服务中', count: 32, color: '#22c55e' },
-  { label: '已完成', count: 105, color: '#14b8a6' },
-  { label: '已取消', count: 8, color: '#ef4444' },
-  { label: '已退款', count: 2, color: '#9ca3af' }
+  { label: '待接单', count: 0, color: '#8b5cf6' },
+  { label: '待付款', count: 0, color: '#fbbf24' },
+  { label: '待指派', count: 0, color: '#f97316' },
+  { label: '待服务', count: 0, color: '#06b6d4' },
+  { label: '服务中', count: 0, color: '#22c55e' },
+  { label: '已完成', count: 0, color: '#14b8a6' },
+  { label: '用户取消', count: 0, color: '#ef4444' },
+  { label: '护工取消', count: 0, color: '#f43f5e' },
+  { label: '管理取消', count: 0, color: '#dc2626' },
+  { label: '退款申请', count: 0, color: '#fb923c' },
+  { label: '退款中', count: 0, color: '#f59e0b' },
+  { label: '退款完成', count: 0, color: '#78716c' },
+  { label: '待评价', count: 0, color: '#a78bfa' },
+  { label: '已评价', count: 0, color: '#10b981' }
 ]
 const MOCK_SETTLEMENTS = { total: 128600, settled: 105200, pending: 23400 }
 
 const displayMetrics = computed(() => dashboardMetrics.value.inServiceCount != null ? dashboardMetrics.value : MOCK_METRICS)
 const displayFinance = computed(() => financeOverview.value.collected != null ? financeOverview.value : MOCK_FINANCE)
 const displayStatusDist = computed(() => {
-  if (Array.isArray(financeOverview.value.statusDist) && financeOverview.value.statusDist.length > 0) return financeOverview.value.statusDist
+  if (Array.isArray(dashboardMetrics.value.statusDist) && dashboardMetrics.value.statusDist.length > 0) return dashboardMetrics.value.statusDist
   return MOCK_STATUS_DIST
 })
 const settlementSummary = computed(() => {
@@ -1048,14 +1269,23 @@ const navItems = [
 ]
 
 const workCenterModules = [
-  { key: 'ORDER_LIST', label: '订单管理', icon: '/static/tabbar/order-gray.png', color: 'blue-bg' },
-  { key: 'LOGS', label: '服务日志', icon: '/static/nurse/icon-log.png', color: 'green-bg' },
-  { key: 'SETTLEMENT', label: '费用结算', icon: '/static/manager/tool-finance.png', color: 'orange-bg' },
-  { key: 'TEAM_SETTLEMENT', label: '班组结算', icon: '/static/manager/tool-finance.png', color: 'orange-bg' },
-  { key: 'INSPECTION', label: '质检记录', icon: '/static/manager/shortcut-quality.png', color: 'purple-bg' },
-  { key: 'LEAVE_RECORD', label: '请假记录', icon: '/static/manager/shortcut-team.png', color: 'yellow-bg' },
-  { key: 'CONSENT', label: '知情同意', icon: '/static/manager/tool-contract.png', color: 'red-bg' },
-  { key: 'TEAM_MANAGE', label: '班组管理', icon: '/static/manager/shortcut-team.png', color: 'purple-bg' }
+  { key: 'ORDER_LIST', label: '订单查询', icon: '/static/admin/icon-order-search.png' },
+  { key: 'SETTLEMENT', label: '订单结算', icon: '/static/admin/icon-order-settle.png' },
+  { key: 'LOGS', label: '交易管理', icon: '/static/admin/icon-transaction.png' },
+  { key: 'ANALYTICS', label: '订单分析', icon: '/static/admin/icon-order-analysis.png' },
+  { key: 'TEAM_SETTLEMENT', label: '签单汇总', icon: '/static/admin/icon-sign-summary.png' }
+]
+
+const bizModules = [
+  { key: 'INSPECTION', label: '管理巡查', icon: '/static/admin/icon-inspect.png' },
+  { key: 'LOGS', label: '工作日志', icon: '/static/admin/icon-work-log.png' },
+  { key: 'CONSENT', label: '知情书记录', icon: '/static/admin/icon-consent-record.png' },
+  { key: 'LEAVE_RECORD', label: '请假记录', icon: '/static/admin/icon-leave-record.png' },
+  { key: 'SERVICE_RECORD', label: '服务记录', icon: '/static/admin/icon-service-record.png' },
+  { key: 'REVIEW', label: '评价信息', icon: '/static/admin/icon-review.png' },
+  { key: 'QUALITY', label: '质量管控', icon: '/static/admin/icon-quality.png' },
+  { key: 'NURSE_INCOME', label: '照护师收益', icon: '/static/admin/icon-nurse-income.png' },
+  { key: 'TEAM_MANAGE', label: '照护师管理', icon: '/static/admin/icon-nurse-manage.png' }
 ]
 
 const orderTabScrolledEnd = ref(false)
@@ -1172,13 +1402,21 @@ onMounted(async () => {
 })
 
 const loadAllData = async () => {
-  await Promise.all([loadDashboardMetrics(), loadFinanceOverview(), loadLatestLogs(), loadNurses()])
+  await Promise.all([loadHospitals(), loadDashboardMetrics(), loadFinanceOverview(), loadLatestLogs(), loadNurses()])
 }
 
 const loadDashboardMetrics = async () => {
   try {
     const res = await get(`${API_BASE}/dashboard/metrics`, null, { showLoading: false, showError: false })
-    if (res && typeof res === 'object') dashboardMetrics.value = res
+    if (res && typeof res === 'object') {
+      dashboardMetrics.value = {
+        ...res,
+        inServiceCount: res.inServiceOrders ?? res.inServiceCount,
+        completedCount: res.completedOrders ?? res.completedCount,
+        pendingCount: res.pendingOrders ?? res.pendingCount,
+        totalNurses: res.totalNurses,
+      }
+    }
   } catch (e) {}
 }
 
@@ -1563,16 +1801,28 @@ const logout = () => {
 .icon-btn { width: 64rpx; height: 64rpx; border-radius: 50%; background: #f3f4f6; display: flex; align-items: center; justify-content: center; }
 .action-icon-img { width: 36rpx; height: 36rpx; }
 
-/* ========== Stats Cards ========== */
-.stats-cards { display: flex; gap: 16rpx; padding: 0 28rpx 24rpx; }
-.stat-card-mini { flex: 1; text-align: center; padding: 24rpx 8rpx; background: #fff; border-radius: 20rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); transition: transform .15s; }
-.stat-card-mini:active { transform: scale(0.96); }
-.stat-mini-num { font-size: 44rpx; font-weight: bold; display: block; margin-bottom: 6rpx; }
-.stat-mini-num.indigo { color: #6366f1; }
-.stat-mini-num.green { color: #22c55e; }
-.stat-mini-num.blue { color: #3b82f6; }
-.stat-mini-num.orange { color: #f97316; }
-.stat-mini-label { font-size: 22rpx; color: #6b7280; display: block; }
+/* ========== Hospital Select ========== */
+.hospital-select-row { display: flex; justify-content: space-between; align-items: center; margin: 0 24rpx 16rpx; padding: 20rpx 28rpx; background: #fff; border-radius: 20rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
+.hospital-select-label { font-size: 28rpx; font-weight: 600; color: #1f2937; }
+.hospital-select-arrow { font-size: 24rpx; color: #9ca3af; }
+.hp-item { display: flex; justify-content: space-between; align-items: center; padding: 24rpx 16rpx; border-bottom: 1rpx solid #f3f4f6; }
+.hp-item:last-child { border-bottom: none; }
+.hp-item.active { background: #eff6ff; }
+.hp-item.active .hp-name { color: #3b82f6; font-weight: 600; }
+.hp-name { font-size: 28rpx; color: #374151; }
+.hp-meta { font-size: 22rpx; color: #9ca3af; }
+
+/* ========== Date Filter ========== */
+.date-filter-wrap { margin: 0 24rpx 24rpx; background: #fff; border-radius: 20rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); overflow: hidden; }
+.date-mode-tabs { display: flex; border-bottom: 1rpx solid #f3f4f6; }
+.date-mode-tab { flex: 1; text-align: center; padding: 22rpx 0; font-size: 28rpx; font-weight: 500; color: #6b7280; transition: all .2s; }
+.date-mode-tab.active { color: #3b82f6; border-bottom: 4rpx solid #3b82f6; background: rgba(59, 130, 246, 0.04); }
+.date-nav-row { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 24rpx; background: #f9fafb; }
+.date-nav-btn { font-size: 24rpx; color: #6b7280; padding: 8rpx 16rpx; border-radius: 12rpx; }
+.date-nav-btn:active { background: #e5e7eb; color: #3b82f6; }
+.date-nav-center { display: flex; flex-direction: column; align-items: center; }
+.date-nav-display { font-size: 30rpx; font-weight: bold; color: #1f2937; }
+.date-nav-hint { font-size: 20rpx; color: #9ca3af; margin-top: 2rpx; }
 
 /* ========== Section Title ========== */
 .section-title { margin: 4rpx 24rpx 14rpx; font-size: 28rpx; font-weight: 700; color: #1f2937; }
@@ -1586,9 +1836,21 @@ const logout = () => {
 .fee-card-num { font-size: 44rpx; font-weight: bold; display: block; }
 .fee-card-label { font-size: 24rpx; opacity: 0.9; display: block; margin-top: 4rpx; }
 
+/* ========== Overview Stats ========== */
+.overview-stats-card { margin: 0 24rpx 16rpx; background: #fff; border-radius: 20rpx; padding: 36rpx 24rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); border: 1rpx solid #f3f4f6; }
+.overview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40rpx 0; text-align: center; }
+.overview-item { display: flex; flex-direction: column; align-items: center; }
+.overview-num { font-size: 38rpx; font-weight: bold; color: #1f2937; margin-bottom: 8rpx; }
+.overview-num.orange { color: #f97316; }
+.overview-label { font-size: 22rpx; color: #9ca3af; }
+
 /* ========== Status Distribution ========== */
 .status-dist-card { margin: 0 24rpx 16rpx; background: #fff; border-radius: 20rpx; padding: 24rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
-.dist-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20rpx; }
+.dist-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20rpx; padding-bottom: 16rpx; border-bottom: 1rpx solid #f3f4f6; }
+.dist-card-title { font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.dist-card-more { display: flex; gap: 6rpx; align-items: center; }
+.dist-card-more .dot { width: 8rpx; height: 8rpx; border-radius: 50%; background: #9ca3af; }
+.dist-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20rpx; }
 .dist-item { text-align: center; }
 .dist-count { font-size: 36rpx; font-weight: bold; display: block; margin-bottom: 4rpx; }
 .dist-label { font-size: 22rpx; color: #6b7280; display: block; }
@@ -1723,13 +1985,14 @@ const logout = () => {
 .ws-stats-item-num.orange { color: #fdba74; }
 .ws-stats-item-label { font-size: 22rpx; color: rgba(255, 255, 255, 0.8); display: block; margin-top: 4rpx; }
 .ws-stats-divider { width: 2rpx; height: 50rpx; background: rgba(255, 255, 255, 0.25); }
-.ws-tools-card { margin: 20rpx 28rpx 0; background: #fff; border-radius: 20rpx; padding: 24rpx 0; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
-.ws-tool-grid { display: flex; flex-wrap: wrap; gap: 24rpx; padding: 0 24rpx; }
-.ws-tool { width: calc(33.33% - 16rpx); text-align: center; }
-.ws-tool-icon { width: 96rpx; height: 96rpx; border-radius: 24rpx; margin: 0 auto 12rpx; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
-.ws-tool-icon:active { transform: scale(0.92); }
-.ws-tool-img { width: 44rpx; height: 44rpx; }
-.ws-tool-label { font-size: 22rpx; color: #374151; font-weight: 500; line-height: 1.3; }
+.ws-tools-card { margin: 20rpx 24rpx 0; background: #fff; border-radius: 20rpx; padding: 28rpx 32rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06); }
+.ws-tools-title { display: block; font-size: 28rpx; font-weight: 700; color: #1f2937; margin-bottom: 32rpx; }
+.ws-tool-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 48rpx 0; }
+.ws-tool { display: flex; flex-direction: column; align-items: center; gap: 16rpx; transition: opacity .15s; }
+.ws-tool:active { opacity: 0.6; }
+.ws-tool-icon-wrap { width: 80rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; }
+.ws-tool-img { width: 56rpx; height: 56rpx; }
+.ws-tool-label { font-size: 24rpx; color: #4b5563; text-align: center; white-space: nowrap; }
 .blue-bg { background: #dbeafe; }
 .green-bg { background: #dcfce7; }
 .red-bg { background: #fee2e2; }
@@ -1894,4 +2157,30 @@ const logout = () => {
 .member-pick-item:active { background: #f9fafb; }
 .member-pick-name { font-size: 28rpx; font-weight: 600; color: #1f2937; }
 .member-pick-meta { font-size: 22rpx; color: #9ca3af; }
+
+/* ========== Date Picker Modal ========== */
+.dp-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999; background: rgba(0,0,0,0.45); display: flex; align-items: flex-end; justify-content: center; }
+.dp-sheet { width: 100%; max-width: 750rpx; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 28rpx calc(32rpx + env(safe-area-inset-bottom)); }
+.dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28rpx; padding-bottom: 20rpx; border-bottom: 1rpx solid #f3f4f6; }
+.dp-title { font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.dp-close { font-size: 32rpx; color: #9ca3af; padding: 8rpx; }
+.dp-month-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24rpx; padding: 0 16rpx; }
+.dp-arrow { font-size: 36rpx; color: #374151; padding: 8rpx 20rpx; border-radius: 12rpx; }
+.dp-arrow:active { background: #f3f4f6; }
+.dp-arrow.disabled { color: #d1d5db; }
+.dp-month-label { font-size: 30rpx; font-weight: 700; color: #1f2937; }
+.dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; margin-bottom: 12rpx; }
+.dp-wd { font-size: 22rpx; color: #9ca3af; }
+.dp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8rpx 0; }
+.dp-day-cell { display: flex; align-items: center; justify-content: center; height: 72rpx; }
+.dp-day-text { font-size: 28rpx; color: #374151; width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.dp-day-cell.selected .dp-day-text { background: #3b82f6; color: #fff; }
+.dp-day-cell.disabled .dp-day-text { color: #d1d5db; }
+.dp-month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20rpx; }
+.dp-month-cell { display: flex; align-items: center; justify-content: center; height: 80rpx; border-radius: 16rpx; background: #f9fafb; }
+.dp-month-cell:active { background: #e5e7eb; }
+.dp-month-cell.selected { background: #3b82f6; }
+.dp-month-cell.selected .dp-month-text { color: #fff; }
+.dp-month-cell.disabled { opacity: 0.35; }
+.dp-month-text { font-size: 28rpx; font-weight: 500; color: #374151; }
 </style>
