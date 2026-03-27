@@ -63,16 +63,40 @@
           <text class="popup-title">选择接班护工</text>
           <text class="popup-close" @click="showPopup = false">✕</text>
         </view>
+
+        <!-- 今日排班概览 -->
+        <view v-if="scheduleInfo.dayNurseName || scheduleInfo.nightNurseName" class="schedule-banner">
+          <text class="schedule-title">今日排班</text>
+          <view class="schedule-row">
+            <view class="schedule-item">
+              <text class="schedule-label">☀ 白班</text>
+              <text class="schedule-name">{{ scheduleInfo.dayNurseName || '未排班' }}</text>
+            </view>
+            <view class="schedule-divider"></view>
+            <view class="schedule-item">
+              <text class="schedule-label">🌙 夜班</text>
+              <text class="schedule-name">{{ scheduleInfo.nightNurseName || '未排班' }}</text>
+            </view>
+          </view>
+        </view>
+
         <view v-if="loadingNurses" class="popup-loading"><text class="popup-loading-text">加载中...</text></view>
-        <view v-else-if="availableNurses.length === 0" class="popup-empty"><text class="popup-loading-text">暂无空闲护工</text></view>
+        <view v-else-if="availableNurses.length === 0" class="popup-empty"><text class="popup-loading-text">暂无可换班护工</text></view>
         <scroll-view v-else scroll-y class="popup-list">
           <view v-for="n in availableNurses" :key="n.id"
-            :class="['nurse-card', selectedNurseId === n.id ? 'nurse-card-selected' : '']"
+            :class="['nurse-card', selectedNurseId === n.id ? 'nurse-card-selected' : '', n.recommended ? 'nurse-card-recommended' : '']"
             @click="selectedNurseId = n.id">
-            <view class="nurse-avatar"><text class="nurse-avatar-text">{{ (n.name || '?')[0] }}</text></view>
+            <view class="nurse-avatar" :class="n.recommended ? 'avatar-recommended' : ''">
+              <text class="nurse-avatar-text">{{ (n.name || '?')[0] }}</text>
+            </view>
             <view class="nurse-info">
-              <text class="nurse-name">{{ n.name }}</text>
-              <text class="nurse-meta">{{ n.currentShift === 'DAY' ? '白班' : n.currentShift === 'NIGHT' ? '晚班' : '休息' }} · {{ n.status === 'IDLE' ? '空闲' : '休息中' }}</text>
+              <view class="nurse-name-row">
+                <text class="nurse-name">{{ n.name }}</text>
+                <text v-if="n.recommended" class="recommend-tag">推荐接班</text>
+                <text v-if="n.scheduledShift === 'DAY'" class="shift-tag shift-day">今日白班</text>
+                <text v-else-if="n.scheduledShift === 'NIGHT'" class="shift-tag shift-night">今日夜班</text>
+              </view>
+              <text class="nurse-meta">{{ n.status === 'IDLE' ? '空闲' : '休息中' }}{{ n.rating ? ' · 评分' + n.rating : '' }}</text>
             </view>
             <view v-if="selectedNurseId === n.id" class="nurse-check"><text class="nurse-check-text">✓</text></view>
           </view>
@@ -100,6 +124,7 @@ const loadingNurses = ref(false)
 const availableNurses = ref([])
 const selectedNurseId = ref('')
 const hasSigned = ref(false)
+const scheduleInfo = ref({})
 
 const form = reactive({
   temperature: '',
@@ -220,9 +245,22 @@ async function openNursePopup() {
       teamId: order.value?.teamId,
       excludeNurseId: order.value?.nurseId
     })
-    availableNurses.value = Array.isArray(res) ? res : []
+    availableNurses.value = Array.isArray(res?.nurses) ? res.nurses : (Array.isArray(res) ? res : [])
+    scheduleInfo.value = {
+      currentShift: res?.currentShift,
+      dayNurseName: res?.dayShiftNurseName,
+      dayNurseId: res?.dayShiftNurseId,
+      nightNurseName: res?.nightShiftNurseName,
+      nightNurseId: res?.nightShiftNurseId,
+      recommendedNurseId: res?.recommendedNurseId
+    }
+    // 默认选中推荐护工
+    if (res?.recommendedNurseId && availableNurses.value.some(n => n.id === res.recommendedNurseId)) {
+      selectedNurseId.value = res.recommendedNurseId
+    }
   } catch (e) {
     availableNurses.value = []
+    scheduleInfo.value = {}
   } finally {
     loadingNurses.value = false
   }
@@ -316,13 +354,29 @@ async function handleSubmit() {
 .popup-loading-text { font-size: 26rpx; color: #9ca3af; }
 .popup-list { flex: 1; max-height: 50vh; }
 
+/* 排班概览 */
+.schedule-banner { background: linear-gradient(135deg, #fef3c7, #fde68a); border-radius: 16rpx; padding: 20rpx 24rpx; margin-bottom: 20rpx; }
+.schedule-title { font-size: 22rpx; color: #92400e; font-weight: 700; display: block; margin-bottom: 12rpx; }
+.schedule-row { display: flex; align-items: center; }
+.schedule-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4rpx; }
+.schedule-label { font-size: 22rpx; color: #a16207; }
+.schedule-name { font-size: 28rpx; font-weight: 700; color: #78350f; }
+.schedule-divider { width: 2rpx; height: 48rpx; background: #d97706; opacity: 0.3; }
+
 .nurse-card { display: flex; align-items: center; gap: 16rpx; padding: 20rpx; border-radius: 16rpx; border: 2rpx solid #f3f4f6; margin-bottom: 12rpx; transition: all 0.2s; }
 .nurse-card:active { transform: scale(0.98); }
 .nurse-card-selected { border-color: #f59e0b; background: #fffbeb; }
+.nurse-card-recommended { border-color: #fbbf24; background: #fffdf5; }
 .nurse-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.avatar-recommended { background: linear-gradient(135deg, #f59e0b, #ea580c) !important; }
 .nurse-avatar-text { font-size: 28rpx; color: #fff; font-weight: 700; }
 .nurse-info { flex: 1; }
-.nurse-name { display: block; font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.nurse-name-row { display: flex; align-items: center; gap: 8rpx; flex-wrap: wrap; }
+.nurse-name { font-size: 28rpx; font-weight: 700; color: #1f2937; }
+.recommend-tag { font-size: 18rpx; padding: 2rpx 12rpx; border-radius: 8rpx; background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; font-weight: 700; }
+.shift-tag { font-size: 18rpx; padding: 2rpx 12rpx; border-radius: 8rpx; font-weight: 600; }
+.shift-day { background: #fef3c7; color: #a16207; }
+.shift-night { background: #ede9fe; color: #6d28d9; }
 .nurse-meta { display: block; font-size: 22rpx; color: #6b7280; margin-top: 4rpx; }
 .nurse-check { width: 44rpx; height: 44rpx; border-radius: 50%; background: #f59e0b; display: flex; align-items: center; justify-content: center; }
 .nurse-check-text { color: #fff; font-size: 24rpx; font-weight: 700; }
