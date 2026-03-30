@@ -2219,31 +2219,41 @@ const handleLogout = () => {
 .dpi-card:has(.status-teal) { border-left-color: #14b8a6; }
 .dpi-card:has(.status-red) { border-left-color: #ef4444; }
 .dpi-card:has(.status-yellow) { border-left-color: #fbbf24; }
+.dpi-card:has(.status-amber) { border-left-color: #f97316; }
+.dpi-card:has(.status-sky) { border-left-color: #0ea5e9; }
+.dpi-card:has(.status-rose) { border-left-color: #f43f5e; }
 
 .status-yellow { background: #fbbf24; }
+.status-amber { background: #f97316; }
 .status-orange { background: #f97316; }
 .status-blue { background: #3b82f6; }
+.status-sky { background: #0ea5e9; }
 .status-indigo { background: #6366f1; }
 .status-green { background: #22c55e; }
 .status-teal { background: #14b8a6; }
 .status-red { background: #ef4444; }
+.status-rose { background: #f43f5e; }
 .status-purple { background: #a855f7; }
 .status-brown { background: #a16207; }
 .status-gray { background: #9ca3af; }
 .dpi-status-tag { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
 .dpi-status-tag.status-yellow { background: #fef3c7; color: #d97706; }
+.dpi-status-tag.status-amber { background: #fff7ed; color: #c2410c; }
 .dpi-status-tag.status-orange { background: #ffedd5; color: #ea580c; }
 .dpi-status-tag.status-blue { background: #dbeafe; color: #2563eb; }
 .dpi-status-tag.status-indigo { background: #eef2ff; color: #4338ca; }
+.dpi-status-tag.status-sky { background: #e0f2fe; color: #0369a1; }
 .dpi-status-tag.status-green { background: #dcfce7; color: #16a34a; }
 .dpi-status-tag.status-teal { background: #ccfbf1; color: #0d9488; }
 .dpi-status-tag.status-red { background: #fee2e2; color: #dc2626; }
+.dpi-status-tag.status-rose { background: #ffe4e6; color: #be123c; }
 .dpi-status-tag.status-purple { background: #f3e8ff; color: #7e22ce; }
-.dpi-status-tag.status-brown { background: #fef3c7; color: #92400e; }
+.dpi-status-tag.status-brown { background: #fef9c3; color: #854d0e; }
 .dpi-status-tag.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* order-badge 复用 dpi-status-tag 颜色 */
 .order-badge.status-yellow { background: #fef3c7; color: #d97706; }
+.order-badge.status-amber { background: #fff7ed; color: #c2410c; }
 .order-badge.status-orange { background: #ffedd5; color: #ea580c; }
 .order-badge-team { background: #ede9fe; color: #7c3aed; }
 .dpi-tag-team { background: #ede9fe; color: #7c3aed; }
@@ -2328,11 +2338,13 @@ const handleLogout = () => {
 .mgr-pick-meta { font-size: 22rpx; color: #9ca3af; }
 .order-badge.status-blue { background: #dbeafe; color: #2563eb; }
 .order-badge.status-indigo { background: #eef2ff; color: #4338ca; }
+.order-badge.status-sky { background: #e0f2fe; color: #0369a1; }
 .order-badge.status-green { background: #dcfce7; color: #16a34a; }
 .order-badge.status-teal { background: #ccfbf1; color: #0d9488; }
 .order-badge.status-red { background: #fee2e2; color: #dc2626; }
+.order-badge.status-rose { background: #ffe4e6; color: #be123c; }
 .order-badge.status-purple { background: #f3e8ff; color: #7e22ce; }
-.order-badge.status-brown { background: #fef3c7; color: #92400e; }
+.order-badge.status-brown { background: #fef9c3; color: #854d0e; }
 .order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* ========== Dispatch Search & Filter ========== */

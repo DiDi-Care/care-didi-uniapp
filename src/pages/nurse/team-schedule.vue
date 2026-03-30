@@ -138,6 +138,18 @@ function fmtKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
 
+/** 后端 Jackson 常为 yyyy-MM-dd HH:mm:ss，部分浏览器无法解析带空格的日期字符串 */
+function scheduleDateToKey(raw) {
+  if (raw == null || raw === '') return ''
+  if (typeof raw === 'string') {
+    const m = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`
+  }
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return ''
+  return fmtKey(d)
+}
+
 const todayKey = fmtKey(new Date())
 
 const weekDays = computed(() => {
@@ -190,8 +202,8 @@ const monthLabel = computed(() => {
 
 onLoad(async (options) => {
   teamId = options?.teamId || ''
+  isLeader.value = options?.isLeader === '1'
   const nurseInfo = (() => { try { return JSON.parse(uni.getStorageSync('nurseInfo') || uni.getStorageSync('userInfo') || '{}') } catch { return {} } })()
-  isLeader.value = nurseInfo?.teamRole === 'LEADER'
   if (!teamId && nurseInfo?.teamId) teamId = nurseInfo.teamId
 })
 
@@ -201,10 +213,7 @@ onShow(() => {
 
 async function loadData() {
   try {
-    const [teamRes, scheduleRes] = await Promise.all([
-      get(`/api/care/teams/${teamId}`, {}, { showLoading: false }),
-      get(`/api/care/teams/${teamId}/schedule`, {}, { showLoading: false, showError: false })
-    ])
+    const teamRes = await get(`/api/care/teams/${teamId}`, {}, { showLoading: false })
     const memberList = []
     if (Array.isArray(teamRes?.members)) {
       teamRes.members.forEach(m => memberList.push(m))
@@ -215,25 +224,28 @@ async function loadData() {
       })
     }
     members.value = memberList
+  } catch {}
 
+  try {
+    const scheduleRes = await get(`/api/care/teams/${teamId}/schedule`, {}, { showLoading: false, showError: false })
     const scheduleList = Array.isArray(scheduleRes) ? scheduleRes
       : Array.isArray(scheduleRes?.schedules) ? scheduleRes.schedules : []
-    if (scheduleList.length > 0) {
-      const map = {}
-      scheduleList.forEach(s => {
-        const dateKey = s.scheduleDate ? fmtKey(new Date(s.scheduleDate)) : ''
-        if (!dateKey) return
-        map[dateKey] = {
-          dayNurseId: s.dayShiftNurseId || '',
-          dayNurseName: s.dayShiftNurseName || '',
-          nightNurseId: s.nightShiftNurseId || '',
-          nightNurseName: s.nightShiftNurseName || '',
-          status: s.status || 'DRAFT'
-        }
-      })
-      scheduleMap.value = map
-    }
-  } catch {}
+    const map = {}
+    scheduleList.forEach(s => {
+      const dateKey = scheduleDateToKey(s.scheduleDate)
+      if (!dateKey) return
+      map[dateKey] = {
+        dayNurseId: s.dayShiftNurseId || '',
+        dayNurseName: s.dayShiftNurseName || '',
+        nightNurseId: s.nightShiftNurseId || '',
+        nightNurseName: s.nightShiftNurseName || '',
+        status: s.status || 'DRAFT'
+      }
+    })
+    scheduleMap.value = map
+  } catch {
+    scheduleMap.value = {}
+  }
 }
 
 function getSchedule(dateKey, shift) {

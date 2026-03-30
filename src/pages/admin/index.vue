@@ -50,12 +50,12 @@
               <text :class="['date-mode-tab', dateMode === 'YEAR' && 'active']" @click="switchDateMode('YEAR')">年</text>
             </view>
             <view class="date-nav-row">
-              <text class="date-nav-btn" @click="handleDatePrev">‹ 上一{{ dateModeLabel }}</text>
-              <view class="date-nav-center" @click="openDatePicker">
+              <text v-if="dateMode !== 'MONTH'" class="date-nav-btn" @click="handleDatePrev">‹ 上一{{ dateModeLabel }}</text>
+              <view :class="['date-nav-center', dateMode === 'MONTH' && 'date-nav-range']" @click="openDatePicker">
                 <text class="date-nav-display">{{ dateDisplay }}</text>
-                <text class="date-nav-hint">点击切换日期</text>
+                <text class="date-nav-hint">{{ dateMode === 'MONTH' ? '点击选择日期区间' : '点击切换日期' }}</text>
               </view>
-              <text class="date-nav-btn" @click="handleDateNext">下一{{ dateModeLabel }} ›</text>
+              <text v-if="dateMode !== 'MONTH'" :class="['date-nav-btn', dateNextDisabled && 'disabled']" @click="handleDateNext">下一{{ dateModeLabel }} ›</text>
             </view>
           </view>
 
@@ -98,8 +98,8 @@
               </view>
             </view>
             <view class="dist-grid">
-              <view class="dist-item" v-for="item in displayStatusDist" :key="item.label">
-                <text class="dist-count" :style="{ color: item.color }">{{ item.count }}</text>
+              <view class="dist-item" v-for="item in displayStatusDist" :key="item.label" @click="handleDistItemClick(item)">
+                <text class="dist-count">{{ item.count }}</text>
                 <text class="dist-label">{{ item.label }}</text>
               </view>
             </view>
@@ -963,7 +963,7 @@
     <view v-if="showDatePicker" class="dp-mask" @click="showDatePicker = false">
       <view class="dp-sheet" @click.stop>
         <view class="dp-header">
-          <text class="dp-title">{{ dateMode === 'DAY' ? '选择日期' : dateMode === 'MONTH' ? '选择月份' : '选择年份' }}</text>
+          <text class="dp-title">{{ dateMode === 'DAY' ? '选择日期' : dateMode === 'MONTH' ? '选择日期区间' : '选择年份' }}</text>
           <text class="dp-close" @click="showDatePicker = false">✕</text>
         </view>
 
@@ -987,20 +987,37 @@
           </view>
         </template>
 
-        <!-- MONTH 模式：月份网格 -->
+        <!-- MONTH 模式：日期区间选择 -->
         <template v-if="dateMode === 'MONTH'">
-          <view class="dp-month-nav">
-            <text class="dp-arrow" @click="dpPickerYear--">‹</text>
-            <text class="dp-month-label">{{ dpPickerYear }}年</text>
-            <text :class="['dp-arrow', dpPickerYear >= todayDate.getFullYear() && 'disabled']"
-              @click="dpPickerYear < todayDate.getFullYear() && dpPickerYear++">›</text>
-          </view>
-          <view class="dp-month-grid">
-            <view v-for="m in 12" :key="m"
-              :class="['dp-month-cell', dpIsMonthSelected(m) && 'selected', dpIsMonthDisabled(m) && 'disabled']"
-              @click="!dpIsMonthDisabled(m) && dpSelectMonth(m)">
-              <text class="dp-month-text">{{ m }}月</text>
+          <view class="dp-range-tabs">
+            <view :class="['dp-range-tab', dpRangeStep === 'start' && 'active']" @click="dpRangeStep = 'start'">
+              <text class="dp-range-label">开始日期</text>
+              <text class="dp-range-date">{{ fmtDateShort(dpTempRangeStart) }}</text>
             </view>
+            <text class="dp-range-arrow">→</text>
+            <view :class="['dp-range-tab', dpRangeStep === 'end' && 'active']" @click="dpRangeStep = 'end'">
+              <text class="dp-range-label">结束日期</text>
+              <text class="dp-range-date">{{ fmtDateShort(dpTempRangeEnd) }}</text>
+            </view>
+          </view>
+          <view class="dp-month-nav">
+            <text class="dp-arrow" @click="dpChangeMonth(-1)">‹</text>
+            <text class="dp-month-label">{{ dpYear }}年{{ dpMonth }}月</text>
+            <text :class="['dp-arrow', dpMonthNextDisabled && 'disabled']" @click="!dpMonthNextDisabled && dpChangeMonth(1)">›</text>
+          </view>
+          <view class="dp-weekdays">
+            <text v-for="w in ['日','一','二','三','四','五','六']" :key="'rw'+w" class="dp-wd">{{ w }}</text>
+          </view>
+          <view class="dp-days">
+            <view v-for="(_, i) in dpStartDow" :key="'re'+i" class="dp-day-cell" />
+            <view v-for="day in dpDaysInMonth" :key="'rd'+day"
+              :class="dpRangeDayCls(day)"
+              @click="!dpIsDayDisabled(day) && dpSelectRangeDay(day)">
+              <text class="dp-day-text">{{ day }}</text>
+            </view>
+          </view>
+          <view class="dp-range-footer">
+            <text class="dp-range-confirm-btn" @click="dpConfirmRange">确认</text>
           </view>
         </template>
 
@@ -1115,6 +1132,10 @@ const selectHospital = (h) => {
 // ========== 日期筛选器 ==========
 const dateMode = ref('DAY')
 const dateBase = ref(new Date())
+const dateRangeStart = ref((() => { const d = new Date(); d.setMonth(d.getMonth() - 2); return d })())
+const dateRangeEnd = ref(new Date())
+
+const fmtDateShort = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 
 const dateModeLabel = computed(() => ({ DAY: '日', MONTH: '月', YEAR: '年' }[dateMode.value]))
 
@@ -1124,7 +1145,7 @@ const dateDisplay = computed(() => {
   const m = d.getMonth() + 1
   const day = d.getDate()
   if (dateMode.value === 'DAY') return `${y}年${m}月${day}日`
-  if (dateMode.value === 'MONTH') return `${y}年${m}月`
+  if (dateMode.value === 'MONTH') return `${fmtDateShort(dateRangeStart.value)} 至 ${fmtDateShort(dateRangeEnd.value)}`
   return `${y}年`
 })
 
@@ -1140,7 +1161,19 @@ const handleDatePrev = () => {
   dateBase.value = d
 }
 
+const dateNextDisabled = computed(() => {
+  const d = dateBase.value
+  const now = new Date()
+  if (dateMode.value === 'DAY') {
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() >= now.getDate()
+  } else if (dateMode.value === 'MONTH') {
+    return d.getFullYear() === now.getFullYear() && d.getMonth() >= now.getMonth()
+  }
+  return d.getFullYear() >= now.getFullYear()
+})
+
 const handleDateNext = () => {
+  if (dateNextDisabled.value) return
   const d = new Date(dateBase.value)
   if (dateMode.value === 'DAY') d.setDate(d.getDate() + 1)
   else if (dateMode.value === 'MONTH') d.setMonth(d.getMonth() + 1)
@@ -1164,11 +1197,24 @@ const dpMonthNextDisabled = computed(() => {
   return dpPickerYear.value >= ty && dpPickerMonth.value >= tm
 })
 
+// 区间选择状态
+const dpRangeStep = ref('start')
+const dpTempRangeStart = ref(new Date())
+const dpTempRangeEnd = ref(new Date())
+
 const openDatePicker = () => {
-  const d = dateBase.value
-  dpPickerYear.value = d.getFullYear()
-  dpPickerMonth.value = d.getMonth()
-  dpYearPageStart.value = Math.floor(d.getFullYear() / 12) * 12
+  if (dateMode.value === 'MONTH') {
+    dpTempRangeStart.value = new Date(dateRangeStart.value)
+    dpTempRangeEnd.value = new Date(dateRangeEnd.value)
+    dpRangeStep.value = 'start'
+    dpPickerYear.value = dateRangeStart.value.getFullYear()
+    dpPickerMonth.value = dateRangeStart.value.getMonth()
+  } else {
+    const d = dateBase.value
+    dpPickerYear.value = d.getFullYear()
+    dpPickerMonth.value = d.getMonth()
+  }
+  dpYearPageStart.value = Math.floor(dpPickerYear.value / 12) * 12
   showDatePicker.value = true
 }
 
@@ -1187,6 +1233,42 @@ const dpIsDayDisabled = (day) => {
 }
 const dpSelectDay = (day) => {
   dateBase.value = new Date(dpPickerYear.value, dpPickerMonth.value, day)
+  showDatePicker.value = false
+}
+
+// 区间选择辅助
+const dpSameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+
+const dpRangeDayCls = (day) => {
+  const cls = ['dp-day-cell']
+  const current = new Date(dpPickerYear.value, dpPickerMonth.value, day)
+  const s = dpTempRangeStart.value
+  const e = dpTempRangeEnd.value
+  if (dpSameDay(current, s)) cls.push('range-start')
+  if (dpSameDay(current, e)) cls.push('range-end')
+  if (current > s && current < e) cls.push('range-between')
+  if (new Date(dpPickerYear.value, dpPickerMonth.value, day) > todayDate) cls.push('disabled')
+  return cls
+}
+
+const dpSelectRangeDay = (day) => {
+  const selected = new Date(dpPickerYear.value, dpPickerMonth.value, day)
+  if (dpRangeStep.value === 'start') {
+    dpTempRangeStart.value = selected
+    if (selected > dpTempRangeEnd.value) dpTempRangeEnd.value = selected
+    dpRangeStep.value = 'end'
+  } else {
+    if (selected < dpTempRangeStart.value) {
+      dpTempRangeStart.value = selected
+    } else {
+      dpTempRangeEnd.value = selected
+    }
+  }
+}
+
+const dpConfirmRange = () => {
+  dateRangeStart.value = new Date(dpTempRangeStart.value)
+  dateRangeEnd.value = new Date(dpTempRangeEnd.value)
   showDatePicker.value = false
 }
 
@@ -1285,7 +1367,7 @@ const bizModules = [
   { key: 'REVIEW', label: '评价信息', icon: '/static/admin/icon-review.png' },
   { key: 'QUALITY', label: '质量管控', icon: '/static/admin/icon-quality.png' },
   { key: 'NURSE_INCOME', label: '照护师收益', icon: '/static/admin/icon-nurse-income.png' },
-  { key: 'TEAM_MANAGE', label: '照护师管理', icon: '/static/admin/icon-nurse-manage.png' }
+  { key: 'TEAM_MANAGE', label: '班组管理', icon: '/static/admin/icon-nurse-manage.png' }
 ]
 
 const orderTabScrolledEnd = ref(false)
@@ -1670,6 +1752,22 @@ const openSubPage = (key) => {
   if (key === 'USER_MGMT' && orders.value.length === 0) loadOrders()
 }
 
+const CANCELLED_TAB_KEY = 'CANCELLED_USER_UNREFUNDED,CANCELLED_USER_REFUNDED,CANCELLED_NURSE'
+const STATUS_LABEL_TO_TAB = {
+  '待派单': 'PENDING_ASSIGN', '待指派': 'PENDING_ASSIGN',
+  '服务中': 'IN_SERVICE',
+  '已完成': 'COMPLETED',
+  '用户取消': CANCELLED_TAB_KEY, '护工取消': CANCELLED_TAB_KEY, '管理取消': CANCELLED_TAB_KEY,
+  '用户取消(待退款)': CANCELLED_TAB_KEY, '用户取消(已退款)': CANCELLED_TAB_KEY, '已取消': CANCELLED_TAB_KEY,
+}
+
+const handleDistItemClick = (item) => {
+  const tabKey = STATUS_LABEL_TO_TAB[item.label] || 'ALL'
+  orderStatusFilter.value = tabKey
+  openSubPage('ORDER_LIST')
+  loadOrders(true)
+}
+
 const openLogDetail = (log) => {
   previousView.value = currentView.value
   selectedLog.value = log
@@ -1820,6 +1918,7 @@ const logout = () => {
 .date-nav-row { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 24rpx; background: #f9fafb; }
 .date-nav-btn { font-size: 24rpx; color: #6b7280; padding: 8rpx 16rpx; border-radius: 12rpx; }
 .date-nav-btn:active { background: #e5e7eb; color: #3b82f6; }
+.date-nav-btn.disabled { color: #d1d5db; pointer-events: none; }
 .date-nav-center { display: flex; flex-direction: column; align-items: center; }
 .date-nav-display { font-size: 30rpx; font-weight: bold; color: #1f2937; }
 .date-nav-hint { font-size: 20rpx; color: #9ca3af; margin-top: 2rpx; }
@@ -1851,8 +1950,9 @@ const logout = () => {
 .dist-card-more { display: flex; gap: 6rpx; align-items: center; }
 .dist-card-more .dot { width: 8rpx; height: 8rpx; border-radius: 50%; background: #9ca3af; }
 .dist-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20rpx; }
-.dist-item { text-align: center; }
-.dist-count { font-size: 36rpx; font-weight: bold; display: block; margin-bottom: 4rpx; }
+.dist-item { text-align: center; padding: 12rpx 0; border-radius: 12rpx; transition: background .15s; }
+.dist-item:active { background: #f3f4f6; }
+.dist-count { font-size: 36rpx; font-weight: bold; color: #000; display: block; margin-bottom: 4rpx; }
 .dist-label { font-size: 22rpx; color: #6b7280; display: block; }
 
 /* ========== Common ========== */
@@ -1900,13 +2000,17 @@ const logout = () => {
 .tag.done { background: #dcfce7; color: #15803d; }
 .order-badge { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
 .order-badge.status-yellow { background: #fef3c7; color: #d97706; }
+.order-badge.status-amber { background: #fff7ed; color: #c2410c; }
 .order-badge.status-orange { background: #ffedd5; color: #ea580c; }
 .order-badge.status-blue { background: #dbeafe; color: #2563eb; }
+.order-badge.status-indigo { background: #eef2ff; color: #4338ca; }
+.order-badge.status-sky { background: #e0f2fe; color: #0369a1; }
 .order-badge.status-green { background: #dcfce7; color: #16a34a; }
 .order-badge.status-teal { background: #ccfbf1; color: #0d9488; }
 .order-badge.status-red { background: #fee2e2; color: #dc2626; }
+.order-badge.status-rose { background: #ffe4e6; color: #be123c; }
 .order-badge.status-purple { background: #f3e8ff; color: #7e22ce; }
-.order-badge.status-brown { background: #fef3c7; color: #92400e; }
+.order-badge.status-brown { background: #fef9c3; color: #854d0e; }
 .order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* ========== Search ========== */
@@ -2176,6 +2280,19 @@ const logout = () => {
 .dp-day-text { font-size: 28rpx; color: #374151; width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .dp-day-cell.selected .dp-day-text { background: #3b82f6; color: #fff; }
 .dp-day-cell.disabled .dp-day-text { color: #d1d5db; }
+.dp-day-cell.range-start .dp-day-text, .dp-day-cell.range-end .dp-day-text { background: #3b82f6; color: #fff; }
+.dp-day-cell.range-between { background: #eff6ff; }
+.dp-range-tabs { display: flex; align-items: center; justify-content: center; gap: 16rpx; margin-bottom: 24rpx; }
+.dp-range-tab { display: flex; flex-direction: column; align-items: center; padding: 16rpx 28rpx; border-radius: 12rpx; background: #f3f4f6; min-width: 200rpx; }
+.dp-range-tab.active { background: #eff6ff; border: 2rpx solid #3b82f6; }
+.dp-range-label { font-size: 22rpx; color: #9ca3af; }
+.dp-range-date { font-size: 26rpx; font-weight: 600; color: #1f2937; margin-top: 4rpx; }
+.dp-range-tab.active .dp-range-date { color: #3b82f6; }
+.dp-range-arrow { font-size: 28rpx; color: #9ca3af; }
+.dp-range-footer { display: flex; justify-content: center; margin-top: 24rpx; padding-top: 20rpx; border-top: 1rpx solid #f3f4f6; }
+.dp-range-confirm-btn { padding: 16rpx 120rpx; background: #3b82f6; color: #fff; font-size: 28rpx; font-weight: 500; border-radius: 16rpx; text-align: center; }
+.dp-range-confirm-btn:active { background: #2563eb; }
+.date-nav-range { flex: 1; }
 .dp-month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20rpx; }
 .dp-month-cell { display: flex; align-items: center; justify-content: center; height: 80rpx; border-radius: 16rpx; background: #f9fafb; }
 .dp-month-cell:active { background: #e5e7eb; }

@@ -96,6 +96,7 @@ const team = ref({})
 const members = ref([])
 const patients = ref([])
 const todayShiftCount = ref(0)
+const isLeader = ref(false)
 
 let teamId = ''
 
@@ -103,8 +104,14 @@ const onDutyCount = computed(() => {
   return members.value.filter(m => m.status === 'BUSY' || m.currentShift === 'DAY' || m.currentShift === 'NIGHT').length
 })
 
+let nurseId = ''
+
 onLoad((options) => {
   teamId = options?.teamId || ''
+  isLeader.value = options?.isLeader === '1'
+  const nurseInfo = (() => { try { return JSON.parse(uni.getStorageSync('nurseInfo') || uni.getStorageSync('userInfo') || '{}') } catch { return {} } })()
+  nurseId = nurseInfo?.id || nurseInfo?.nurseId || ''
+  if (!teamId && nurseInfo?.teamId) teamId = nurseInfo.teamId
 })
 
 onShow(() => {
@@ -119,8 +126,26 @@ async function loadData() {
     members.value = Array.isArray(res?.members) ? res.members : []
     patients.value = Array.isArray(res?.patients) ? res.patients : []
 
-    const changes = await get('/api/care/nurse/shift-change/history', { orderId: '' })
-    todayShiftCount.value = 0
+    if (nurseId && members.value.length > 0) {
+      const me = members.value.find(m => String(m.id) === String(nurseId) || String(m.nurseId) === String(nurseId))
+      if (me) isLeader.value = me.teamRole === 'LEADER'
+    }
+
+    const changes = teamId
+      ? await get(`/api/care/nurse/shift-change/history?teamId=${encodeURIComponent(teamId)}`, {}, { showLoading: false, showError: false })
+      : []
+    const todayKey = (() => {
+      const d = new Date()
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    })()
+    todayShiftCount.value = Array.isArray(changes)
+      ? changes.filter(c => {
+          if (!c?.changeTime) return false
+          const cd = new Date(c.changeTime)
+          const k = `${cd.getFullYear()}-${String(cd.getMonth() + 1).padStart(2, '0')}-${String(cd.getDate()).padStart(2, '0')}`
+          return k === todayKey
+        }).length
+      : 0
   } catch (e) {
     // ignore
   } finally {
@@ -129,10 +154,10 @@ async function loadData() {
 }
 
 function goSchedule() {
-  uni.navigateTo({ url: `/pages/nurse/team-schedule?teamId=${teamId}` })
+  uni.navigateTo({ url: `/pages/nurse/team-schedule?teamId=${teamId}&isLeader=${isLeader.value ? 1 : 0}` })
 }
 function goHandovers() {
-  uni.navigateTo({ url: `/pages/nurse/shift-change-history?orderId=&teamId=${teamId}` })
+  uni.navigateTo({ url: `/pages/nurse/shift-change-history?teamId=${encodeURIComponent(teamId)}` })
 }
 </script>
 

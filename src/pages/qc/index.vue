@@ -1764,19 +1764,17 @@ const logout = () => {
 .tag.serving { background: #dbeafe; color: #2563eb; }
 .order-badge { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; flex-shrink: 0; }
 .order-badge.status-yellow { background: #fef3c7; color: #d97706; }
+.order-badge.status-amber { background: #fff7ed; color: #c2410c; }
 .order-badge.status-orange { background: #ffedd5; color: #ea580c; }
 .order-badge.status-blue { background: #dbeafe; color: #2563eb; }
+.order-badge.status-sky { background: #e0f2fe; color: #0369a1; }
 .order-badge.status-green { background: #dcfce7; color: #16a34a; }
 .order-badge.status-teal { background: #ccfbf1; color: #0d9488; }
 .order-badge.status-indigo { background: #eef2ff; color: #4338ca; }
 .order-badge.status-red { background: #fee2e2; color: #dc2626; }
+.order-badge.status-rose { background: #ffe4e6; color: #be123c; }
 .order-badge.status-purple { background: #f3e8ff; color: #7e22ce; }
-.order-badge.status-brown { background: #fef3c7; color: #92400e; }
-.order-badge.status-yellow { background: #fef3c7; color: #d97706; }
-.order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
-.order-badge.status-red { background: #fee2e2; color: #dc2626; }
-.order-badge.status-purple { background: #f3e8ff; color: #7e22ce; }
-.order-badge.status-brown { background: #fef3c7; color: #92400e; }
+.order-badge.status-brown { background: #fef9c3; color: #854d0e; }
 .order-badge.status-gray { background: #f3f4f6; color: #6b7280; }
 
 /* ========== Nurse Filter & List ========== */
