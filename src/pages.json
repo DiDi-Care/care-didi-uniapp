@@ -64,6 +64,14 @@
       }
     },
     {
+      "path": "pages/patient/order-patient-edit",
+      "style": {
+        "navigationBarTitleText": "被照护人详情",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/patient/payment",
       "style": {
         "navigationBarTitleText": "确认支付",

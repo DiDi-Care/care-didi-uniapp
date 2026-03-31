@@ -24,9 +24,20 @@
         <text class="info-label">科室床号</text>
         <text class="info-value">{{ formatDeptBed(order) }}</text>
       </view>
-      <view class="info-item">
+      <view class="info-item patient-edit-trigger" @click="goPatientDetail">
         <text class="info-label">被照护人</text>
-        <text class="info-value">{{ formatPatientInfo(order) }}</text>
+        <view class="patient-edit-trigger-right">
+          <text class="info-value patient-summary">{{ formatPatientInfo(order) }}</text>
+          <view class="patient-action-chip">
+            <image class="patient-action-icon" src="/static/manager/order-patient.png" mode="aspectFit" />
+            <text class="patient-action-text">查看详情</text>
+            <image
+              class="patient-edit-arrow"
+              src="/static/manager/icon-arrow-right.png"
+              mode="aspectFit"
+            />
+          </view>
+        </view>
       </view>
       <view class="info-item">
         <text class="info-label">开始时间</text>
@@ -345,6 +356,10 @@ const goLogDetail = (log) => {
   uni.navigateTo({ url: `/pages/patient/service-log-detail?id=${log.id}` })
 }
 
+const goPatientDetail = () => {
+  uni.navigateTo({ url: `/pages/patient/order-patient-edit?orderId=${orderId}` })
+}
+
 const getStatusText = (status) => getStatusLabel(status)
 const bannerStyle = computed(() => {
   const c = getStatusBorderColor(order.value?.status)
@@ -460,6 +475,60 @@ const getLogTag = (log) => {
   font-size: 36rpx;
   font-weight: bold;
   color: #f5222d;
+}
+
+.patient-edit-trigger {
+  align-items: center;
+}
+
+.patient-edit-trigger-right {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.patient-summary {
+  max-width: 300rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.patient-action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 46rpx;
+  padding: 0 14rpx 0 10rpx;
+  border-radius: 999rpx;
+  background: #fff4ef;
+  border: 2rpx solid #ffd8c9;
+  transition: all 0.2s ease;
+}
+
+.patient-action-icon {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.patient-action-text {
+  font-size: 22rpx;
+  color: #e85d2a;
+  font-weight: 600;
+}
+
+.patient-edit-arrow {
+  width: 18rpx;
+  height: 18rpx;
+  opacity: 0.55;
+  transform: rotate(90deg);
+  transition: opacity 0.2s ease;
+}
+
+.patient-edit-trigger:active .patient-action-chip {
+  transform: scale(0.97);
 }
 
 /* 班组信息 */
