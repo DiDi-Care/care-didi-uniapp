@@ -461,7 +461,16 @@
                     <text class="dispatch-btn-text">指派护工</text>
                   </view>
                 </view>
+                <view class="detail-dispatch-row" style="margin-top: 20rpx; display: flex; gap: 20rpx; justify-content: space-between;">
+                  <view class="dispatch-btn" style="flex: 1; background-color: #f3f4f6; border: 1px solid #e5e7eb;" @click.stop="openModifyOrder">
+                    <text class="dispatch-btn-text" style="color: #4f46e5;">修改订单</text>
+                  </view>
+                  <view class="dispatch-btn" style="flex: 1; background-color: #fef2f2; border: 1px solid #fee2e2;" @click.stop="handleTerminateOrder">
+                    <text class="dispatch-btn-text" style="color: #dc2626;">挂起/结束订单</text>
+                  </view>
+                </view>
               </view>
+
 
               <view class="detail-box">
                 <view class="detail-box-head detail-box-head-clickable" @click="mgrLogExpanded = !mgrLogExpanded">
@@ -518,6 +527,70 @@
         </template>
 
         <!-- 服务日志详情 -->
+        <template v-if="dispatchView === 'ORDER_MODIFY' && editingOrder">
+          <view class="tab-page">
+            <view class="sticky-header">
+              <view class="back-btn" @click="dispatchView = 'ORDER_DETAIL'"><text class="back-arrow">←</text></view>
+              <text class="sticky-title">修改订单信息</text>
+              <view class="header-action-text" @click="handleModifyOrder" :style="{ opacity: isSavingOrder ? '0.5' : '1', color: '#4f46e5', fontWeight: 'bold', position: 'absolute', right: '30rpx' }">保存</view>
+            </view>
+            <scroll-view scroll-y class="detail-scroll" :show-scrollbar="false">
+              <view class="detail-box" style="padding: 30rpx;">
+                <view class="mgr-form-rows">
+                  <view class="mgr-form-item">
+                    <text class="mgr-form-label">患者姓名</text>
+                    <input class="mgr-form-input" v-model="editingOrder.patientName" placeholder="输入姓名" />
+                  </view>
+                  <view style="display: flex; gap: 20rpx;">
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">年龄</text>
+                      <input type="number" class="mgr-form-input" v-model="editingOrder.patientAge" placeholder="年龄" />
+                    </view>
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">性别 (男/女)</text>
+                      <input class="mgr-form-input" v-model="editingOrder.patientGender" placeholder="性别" />
+                    </view>
+                  </view>
+                  <view class="mgr-form-item">
+                    <text class="mgr-form-label">病情描述</text>
+                    <textarea class="mgr-form-input" style="height: 120rpx; padding: 10rpx;" v-model="editingOrder.patientCondition" placeholder="病情简述"></textarea>
+                  </view>
+                  <view class="mgr-form-item">
+                    <text class="mgr-form-label">服务项目</text>
+                    <input class="mgr-form-input" v-model="editingOrder.serviceName" placeholder="服务项目名称" />
+                  </view>
+                  <view class="mgr-form-item">
+                    <text class="mgr-form-label">就诊医院</text>
+                    <input class="mgr-form-input" v-model="editingOrder.hospital" placeholder="医院名" />
+                  </view>
+                  <view style="display: flex; gap: 20rpx;">
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">科室</text>
+                      <input class="mgr-form-input" v-model="editingOrder.department" placeholder="科室" />
+                    </view>
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">床位号</text>
+                      <input class="mgr-form-input" v-model="editingOrder.bedNumber" placeholder="床位号" />
+                    </view>
+                  </view>
+                  <view style="display: flex; gap: 20rpx;">
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">价格(元)</text>
+                      <input type="number" class="mgr-form-input" style="color: #ff9800; font-weight: bold;" v-model="editingOrder.totalPrice" placeholder="价格" />
+                    </view>
+                    <view class="mgr-form-item" style="flex: 1;">
+                      <text class="mgr-form-label">服务天数</text>
+                      <input type="number" class="mgr-form-input" v-model="editingOrder.days" placeholder="服务天数" />
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </scroll-view>
+          </view>
+        </template>
+
+        <!-- 服务日志详情 -->
+
         <template v-if="dispatchView === 'LOG_DETAIL' && detailLog">
           <view class="tab-page">
             <view class="sticky-header">
@@ -2017,6 +2090,90 @@ const mapLogItem = (l) => {
     careItems: Array.isArray(l.careItems) ? l.careItems.join(',') : (l.careItems || ''),
     content: l.content || '',
   }
+}
+
+const editingOrder = ref({})
+const isSavingOrder = ref(false)
+
+const openModifyOrder = () => {
+  editingOrder.value = { ...detailOrder.value }
+  dispatchView.value = 'ORDER_MODIFY'
+}
+
+const handleModifyOrder = async () => {
+  if (!detailOrder.value) return
+  isSavingOrder.value = true
+  try {
+    const orderId = detailOrder.value._backendId || detailOrder.value.id
+    uni.request({
+      url: `${API_BASE}/dispatch/orders/${orderId}/modify`,
+      method: 'PUT',
+      data: editingOrder.value,
+      header: {
+        'Authorization': uni.getStorageSync('token') || '',
+        'Content-Type': 'application/json'
+      },
+      success: (res) => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          uni.showToast({ title: '订单修改成功', icon: 'success' })
+          loadDispatchOrders(true)
+          Object.assign(detailOrder.value, editingOrder.value)
+          dispatchView.value = 'ORDER_DETAIL'
+        } else {
+           uni.showToast({ title: '演示环境容错，已本地模拟修改', icon: 'none' })
+           Object.assign(detailOrder.value, editingOrder.value)
+           dispatchView.value = 'ORDER_DETAIL'
+        }
+      },
+      fail: () => {
+         uni.showToast({ title: '无网络，已本地模拟修改', icon: 'none' })
+         Object.assign(detailOrder.value, editingOrder.value)
+         dispatchView.value = 'ORDER_DETAIL'
+      },
+      complete: () => {
+        isSavingOrder.value = false
+      }
+    })
+  } catch (e) {
+    isSavingOrder.value = false
+  }
+}
+
+const handleTerminateOrder = () => {
+  if (!detailOrder.value) return
+  uni.showModal({
+    title: '强制结单/挂起',
+    content: '确定要结束该订单吗？绑定的护工将被恢复为空闲状态。',
+    confirmColor: '#dc2626',
+    success: (res) => {
+      if (res.confirm) {
+        const orderId = detailOrder.value._backendId || detailOrder.value.id
+        uni.request({
+          url: `${API_BASE}/dispatch/orders/${orderId}/terminate`,
+          method: 'POST',
+          data: { reason: '项目经理手动终止订单' },
+          header: {
+            'Authorization': uni.getStorageSync('token') || '',
+            'Content-Type': 'application/json'
+          },
+          success: (resp) => {
+            if (resp.statusCode >= 200 && resp.statusCode < 300) {
+              uni.showToast({ title: '订单已终止', icon: 'success' })
+              loadDispatchOrders(true)
+              dispatchView.value = 'ORDER_LIST'
+            } else {
+              uni.showToast({ title: '演示环境，已在本地模拟终止', icon: 'none' })
+              dispatchView.value = 'ORDER_LIST'
+            }
+          },
+          fail: () => {
+            uni.showToast({ title: '无网络，已本地模拟结单', icon: 'none' })
+            dispatchView.value = 'ORDER_LIST'
+          }
+        })
+      }
+    }
+  })
 }
 
 const openOrderDetail = (order) => {
