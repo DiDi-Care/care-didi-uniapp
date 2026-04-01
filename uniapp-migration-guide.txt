@@ -1,0 +1,492 @@
+================================================================================
+                    uni-app 核心知识点总结
+                项目迁移到 uni-app 准备文档
+================================================================================
+
+一、uni-app 简介
+--------------------------------------------------------------------------------
+uni-app 是 DCloud 公司开发的基于 Vue.js 的跨平台框架
+- 一套代码，多端运行：H5、小程序（微信/支付宝/百度等）、App（iOS/Android）
+- 基于 Vue.js 语法（支持 Vue2 和 Vue3）
+- 使用条件编译处理平台差异
+
+
+二、项目结构
+--------------------------------------------------------------------------------
+uni-app 项目的核心文件：
+
+1. pages.json - 页面路由配置文件
+   - 配置页面路径、窗口样式、导航栏、tabBar 等
+   - 类似于小程序的 app.json
+
+2. manifest.json - 应用配置文件
+   - 应用名称、版本号、图标
+   - 各平台特有配置（小程序 appid、App 权限等）
+   - SDK 配置
+
+3. main.js - 入口文件
+   - 创建 Vue 实例
+   - 引入全局组件、插件
+
+4. App.vue - 根组件
+   - 全局样式
+   - 应用生命周期
+
+5. pages/ - 页面目录
+   - 每个页面是一个 .vue 文件
+   - 符合 Vue SFC 规范
+
+6. static/ - 静态资源目录
+   - 图片、字体等静态文件
+
+7. components/ - 组件目录
+   - 自定义组件
+
+
+三、Vue3 组合式 API（Composition API）
+--------------------------------------------------------------------------------
+uni-app 支持 Vue3 的 Composition API：
+
+1. Vue3 标准生命周期：
+   import { onMounted, onUnmounted } from 'vue'
+
+   onMounted(() => {
+     console.log('组件挂载')
+   })
+
+2. uni-app 特有生命周期（需从 @dcloudio/uni-app 导入）：
+   import { onLoad, onShow, onHide, onReady } from '@dcloudio/uni-app'
+
+   onLoad((options) => {
+     // 页面加载，接收路由参数
+     console.log('页面参数:', options)
+   })
+
+   onShow(() => {
+     // 页面显示（每次进入页面都会触发）
+   })
+
+   onHide(() => {
+     // 页面隐藏
+   })
+
+   onReady(() => {
+     // 页面初次渲染完成
+   })
+
+   onPullDownRefresh(() => {
+     // 下拉刷新
+   })
+
+   onReachBottom(() => {
+     // 上拉触底
+   })
+
+3. 响应式数据：
+   import { ref, reactive, computed } from 'vue'
+
+   const count = ref(0)
+   const state = reactive({ name: 'John' })
+   const double = computed(() => count.value * 2)
+
+
+四、页面配置（pages.json）
+--------------------------------------------------------------------------------
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "enablePullDownRefresh": true
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "uni-app",
+    "navigationBarBackgroundColor": "#F8F8F8",
+    "backgroundColor": "#F8F8F8"
+  },
+  "tabBar": {
+    "color": "#7A7E83",
+    "selectedColor": "#3cc51f",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/home.png",
+        "selectedIconPath": "static/home-active.png"
+      }
+    ]
+  }
+}
+
+
+五、条件编译（处理平台差异）
+--------------------------------------------------------------------------------
+uni-app 使用条件编译来处理不同平台的差异：
+
+1. 在代码中使用：
+   // #ifdef H5
+   console.log('只在 H5 平台执行')
+   // #endif
+
+   // #ifdef MP-WEIXIN
+   console.log('只在微信小程序执行')
+   // #endif
+
+   // #ifndef H5
+   console.log('除了 H5 平台都执行')
+   // #endif
+
+   // #ifdef H5 || MP-WEIXIN
+   console.log('H5 或微信小程序执行')
+   // #endif
+
+2. 平台标识：
+   - H5: H5 平台
+   - MP-WEIXIN: 微信小程序
+   - MP-ALIPAY: 支付宝小程序
+   - MP-BAIDU: 百度小程序
+   - APP-PLUS: App 平台
+   - APP-PLUS-NVUE: App nvue 页面
+
+3. 在 template 中使用：
+   <view>
+     <!-- #ifdef H5 -->
+     <div>H5 专用内容</div>
+     <!-- #endif -->
+
+     <!-- #ifdef MP-WEIXIN -->
+     <view>微信小程序专用内容</view>
+     <!-- #endif -->
+   </view>
+
+4. 在 style 中使用：
+   /* #ifdef H5 */
+   .title {
+     font-size: 20px;
+   }
+   /* #endif */
+
+   /* #ifdef MP-WEIXIN */
+   .title {
+     font-size: 32rpx;
+   }
+   /* #endif */
+
+
+六、样式单位 rpx
+--------------------------------------------------------------------------------
+rpx（responsive pixel）：响应式像素单位
+- uni-app 推荐使用 rpx 作为样式单位
+- 规定屏幕宽度为 750rpx
+- 自动根据屏幕宽度进行换算
+- 1rpx = 屏幕宽度 / 750
+
+示例：
+.container {
+  width: 750rpx;        /* 屏幕宽度 */
+  height: 100rpx;       /* 自适应高度 */
+  font-size: 28rpx;     /* 自适应字体 */
+}
+
+注意：
+- 设计稿宽度通常为 750px，可以直接使用 rpx
+- 如果设计稿是其他宽度，需要换算
+
+
+七、常用 API
+--------------------------------------------------------------------------------
+
+1. 网络请求 - uni.request()
+   uni.request({
+     url: 'https://api.example.com/data',
+     method: 'GET',
+     data: { id: 1 },
+     header: {
+       'Content-Type': 'application/json'
+     },
+     success: (res) => {
+       console.log(res.data)
+     },
+     fail: (err) => {
+       console.error(err)
+     }
+   })
+
+2. 页面跳转 - uni.navigateTo()
+   // 保留当前页面，跳转到新页面（可返回）
+   uni.navigateTo({
+     url: '/pages/detail/detail?id=1'
+   })
+
+   // 关闭当前页面，跳转到新页面（不可返回）
+   uni.redirectTo({
+     url: '/pages/login/login'
+   })
+
+   // 跳转到 tabBar 页面
+   uni.switchTab({
+     url: '/pages/index/index'
+   })
+
+   // 返回上一页
+   uni.navigateBack({
+     delta: 1  // 返回的页面数
+   })
+
+3. 提示框 - uni.showToast()
+   uni.showToast({
+     title: '操作成功',
+     icon: 'success',      // success/error/loading/none
+     duration: 2000,
+     mask: true
+   })
+
+   // 加载提示
+   uni.showLoading({
+     title: '加载中...',
+     mask: true
+   })
+
+   uni.hideLoading()
+
+4. 模态对话框 - uni.showModal()
+   uni.showModal({
+     title: '提示',
+     content: '确定要删除吗？',
+     success: (res) => {
+       if (res.confirm) {
+         console.log('用户点击确定')
+       } else if (res.cancel) {
+         console.log('用户点击取消')
+       }
+     }
+   })
+
+5. 数据缓存
+   // 存储
+   uni.setStorageSync('key', 'value')
+
+   // 读取
+   const value = uni.getStorageSync('key')
+
+   // 删除
+   uni.removeStorageSync('key')
+
+   // 清空
+   uni.clearStorageSync()
+
+6. 获取系统信息
+   uni.getSystemInfo({
+     success: (res) => {
+       console.log('设备信息:', res)
+       // res.platform: 平台（ios/android）
+       // res.windowWidth: 窗口宽度
+       // res.windowHeight: 窗口高度
+     }
+   })
+
+
+八、组件系统
+--------------------------------------------------------------------------------
+
+1. 基础组件（类似小程序）：
+   - view: 视图容器（相当于 div）
+   - text: 文本组件
+   - image: 图片组件
+   - button: 按钮组件
+   - input: 输入框
+   - scroll-view: 可滚动视图
+   - swiper: 轮播组件
+
+2. 自定义组件：
+   <template>
+     <view class="custom-component">
+       <text>{{ title }}</text>
+     </view>
+   </template>
+
+   <script setup>
+   import { ref } from 'vue'
+
+   const props = defineProps({
+     title: String
+   })
+
+   const emit = defineEmits(['click'])
+   </script>
+
+3. 组件通信：
+   - props: 父传子
+   - emit: 子传父
+   - provide/inject: 跨层级传递
+
+
+九、事件处理
+--------------------------------------------------------------------------------
+
+1. 事件绑定：
+   <button @click="handleClick">点击</button>
+   <input @input="handleInput" />
+   <view @touchstart="handleTouch">触摸</view>
+
+2. 事件传参：
+   <button @click="handleClick(item, $event)">点击</button>
+
+   const handleClick = (item, event) => {
+     console.log(item, event)
+   }
+
+3. 阻止冒泡：
+   <view @click.stop="handleClick">阻止冒泡</view>
+
+
+十、数据绑定与渲染
+--------------------------------------------------------------------------------
+
+1. 插值表达式：
+   <text>{{ message }}</text>
+   <text>{{ count + 1 }}</text>
+
+2. 属性绑定：
+   <image :src="imageUrl" />
+   <view :class="{ active: isActive }">动态类名</view>
+   <view :style="{ color: textColor }">动态样式</view>
+
+3. 条件渲染：
+   <view v-if="show">显示内容</view>
+   <view v-else>隐藏内容</view>
+
+   <view v-show="visible">控制显示隐藏</view>
+
+4. 列表渲染：
+   <view v-for="(item, index) in list" :key="item.id">
+     {{ index }} - {{ item.name }}
+   </view>
+
+
+十一、与 React 的主要差异
+--------------------------------------------------------------------------------
+
+1. 语法差异：
+   React (JSX)                    uni-app (Vue Template)
+   ----------------------------------------------------------------
+   className                      class
+   onClick                        @click
+   {condition && <div/>}          v-if / v-show
+   {list.map(item => ...)}        v-for
+   style={{color: 'red'}}         :style="{color: 'red'}"
+   useState                       ref / reactive
+   useEffect                      onMounted / watch
+
+2. 组件差异：
+   React                          uni-app
+   ----------------------------------------------------------------
+   <div>                          <view>
+   <span>                         <text>
+   <img>                          <image>
+   <input>                        <input>
+   <a>                            <navigator>
+
+3. 路由差异：
+   React (wouter/react-router)    uni-app
+   ----------------------------------------------------------------
+   <Link to="/path">              <navigator url="/pages/path">
+   navigate('/path')              uni.navigateTo({url: '/pages/path'})
+   useLocation()                  onLoad((options) => {})
+
+4. 状态管理：
+   React                          uni-app
+   ----------------------------------------------------------------
+   React Query                    uni.request + ref/reactive
+   Context API                    provide/inject
+   Props drilling                 Props / Pinia (Vuex)
+
+5. 样式差异：
+   React                          uni-app
+   ----------------------------------------------------------------
+   Tailwind CSS                   rpx + 普通 CSS
+   CSS-in-JS                      <style scoped>
+   className                      class / :class
+
+
+十二、迁移注意事项
+--------------------------------------------------------------------------------
+
+1. 组件库替换：
+   - Radix UI → uni-ui 或其他 uni-app 组件库
+   - 需要重新实现或寻找替代方案
+
+2. API 调用：
+   - tRPC → 改用 uni.request 或封装 HTTP 客户端
+   - React Query → 使用 Vue 的响应式系统 + 手动管理缓存
+
+3. 路由系统：
+   - wouter → pages.json 配置 + uni.navigateTo 等 API
+   - 动态路由通过 URL 参数传递
+
+4. 样式迁移：
+   - Tailwind CSS → 需要转换为普通 CSS + rpx 单位
+   - 或使用 uni-app 的 Tailwind 插件（部分支持）
+
+5. 状态管理：
+   - 简单状态：使用 ref/reactive
+   - 复杂状态：考虑使用 Pinia（Vue 3 推荐）
+
+6. 表单处理：
+   - react-hook-form → 使用 Vue 的 v-model 双向绑定
+   - 或使用 uni-app 表单组件库
+
+7. 数据库访问：
+   - Drizzle ORM → 需要通过后端 API 访问
+   - uni-app 前端无法直接连接数据库
+
+8. 文件上传：
+   - multer → uni.uploadFile API
+   - 需要配合后端接口
+
+9. 认证授权：
+   - JWT (jose) → 使用 uni.setStorageSync 存储 token
+   - 请求拦截器中添加 token
+
+
+十三、推荐的迁移步骤
+--------------------------------------------------------------------------------
+
+1. 创建 uni-app 项目（Vue3 + TypeScript）
+2. 配置 pages.json（页面路由）
+3. 配置 manifest.json（应用信息）
+4. 迁移页面结构（React 组件 → Vue 组件）
+5. 迁移样式（Tailwind → rpx + CSS）
+6. 迁移 API 调用（tRPC → uni.request）
+7. 迁移路由逻辑（wouter → uni.navigateTo）
+8. 迁移状态管理（React Query → ref/reactive）
+9. 测试各平台兼容性（H5、小程序、App）
+10. 使用条件编译处理平台差异
+
+
+十四、有用的资源链接
+--------------------------------------------------------------------------------
+
+官方文档：
+- uni-app 官网: https://uniapp.dcloud.net.cn/
+- uni-app 英文文档: https://en.uniapp.dcloud.io/
+- Vue 3 文档: https://vuejs.org/
+
+参考文章：
+- uni-app 框架知识总结: https://www.cnblogs.com/guanqiweb/p/17663511.html
+- uni-app 条件编译: https://www.cnblogs.com/jony-it/p/11323792.html
+- uni-app API 文档: https://en.uniapp.dcloud.io/api/
+
+组件库：
+- uni-ui: DCloud 官方组件库
+- uView UI: 第三方 UI 组件库
+- ThorUI: 轻量级组件库
+
+
+================================================================================
+                            文档结束
+================================================================================

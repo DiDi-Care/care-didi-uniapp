@@ -1,0 +1,320 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录 - 邦家优护",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/patient/index",
+      "style": {
+        "navigationBarTitleText": "医院陪护"
+      }
+    },
+    {
+      "path": "pages/patient/orders",
+      "style": {
+        "navigationBarTitleText": "我的订单"
+      }
+    },
+    {
+      "path": "pages/patient/profile",
+      "style": {
+        "navigationBarTitleText": "个人中心"
+      }
+    },
+    {
+      "path": "pages/patient/service-list",
+      "style": {
+        "navigationBarTitleText": "选择服务套餐",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/order-confirm",
+      "style": {
+        "navigationBarTitleText": "订单确认",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/friends",
+      "style": {
+        "navigationBarTitleText": "我的被照护人",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/friends-edit",
+      "style": {
+        "navigationBarTitleText": "添加被照护人",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/order-detail",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/patient/order-patient-edit",
+      "style": {
+        "navigationBarTitleText": "被照护人详情",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/payment",
+      "style": {
+        "navigationBarTitleText": "确认支付",
+        "navigationBarBackgroundColor": "#FF6B35",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/patient/review",
+      "style": {
+        "navigationBarTitleText": "服务评价"
+      }
+    },
+    {
+      "path": "pages/patient/nurse-detail",
+      "style": {
+        "navigationBarTitleText": "护工详情"
+      }
+    },
+    {
+      "path": "pages/patient/service-log-detail",
+      "style": {
+        "navigationBarTitleText": "服务日志详情"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "邦家优护 首页"
+      }
+    },
+    {
+      "path": "pages/nurse/index",
+      "style": {
+        "navigationBarTitleText": "护工工作台"
+      }
+    },
+    {
+      "path": "pages/nurse/orders",
+      "style": {
+        "navigationBarTitleText": "我的订单"
+      }
+    },
+    {
+      "path": "pages/nurse/pool",
+      "style": {
+        "navigationBarTitleText": "抢单大厅"
+      }
+    },
+    {
+      "path": "pages/nurse/service-log",
+      "style": {
+        "navigationBarTitleText": "护理日志"
+      }
+    },
+    {
+      "path": "pages/nurse/service-log-add",
+      "style": {
+        "navigationBarTitleText": "创建护理日志"
+      }
+    },
+    {
+      "path": "pages/nurse/service-log-detail",
+      "style": {
+        "navigationBarTitleText": "日志详情"
+      }
+    },
+    {
+      "path": "pages/nurse/wallet",
+      "style": {
+        "navigationBarTitleText": "我的钱包"
+      }
+    },
+    {
+      "path": "pages/nurse/training",
+      "style": {
+        "navigationBarTitleText": "培训中心"
+      }
+    },
+    {
+      "path": "pages/nurse/report",
+      "style": {
+        "navigationBarTitleText": "异常上报"
+      }
+    },
+    {
+      "path": "pages/nurse/schedule",
+      "style": {
+        "navigationBarTitleText": "我的排班"
+      }
+    },
+    {
+      "path": "pages/nurse/order-detail",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/nurse/shift-change",
+      "style": {
+        "navigationBarTitleText": "换班交接"
+      }
+    },
+    {
+      "path": "pages/nurse/shift-change-history",
+      "style": {
+        "navigationBarTitleText": "服务经手记录"
+      }
+    },
+    {
+      "path": "pages/nurse/team-dashboard",
+      "style": {
+        "navigationBarTitleText": "班组管理"
+      }
+    },
+    {
+      "path": "pages/nurse/team-schedule",
+      "style": {
+        "navigationBarTitleText": "排班管理"
+      }
+    },
+    {
+      "path": "pages/nurse/team-pending-orders",
+      "style": {
+        "navigationBarTitleText": "待确认订单",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/nurse/shift-change-confirm",
+      "style": {
+        "navigationBarTitleText": "确认接班"
+      }
+    },
+    {
+      "path": "pages/admin/team-settlement",
+      "style": {
+        "navigationBarTitleText": "班组结算"
+      }
+    },
+    {
+      "path": "pages/nurse/mine",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/manager/index",
+      "style": {
+        "navigationBarTitleText": "派单工作台",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/manager/pending",
+      "style": {
+        "navigationBarTitleText": "待派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/dispatch",
+      "style": {
+        "navigationBarTitleText": "派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/assigned",
+      "style": {
+        "navigationBarTitleText": "已派单",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/manager/analytics",
+      "style": {
+        "navigationBarTitleText": "数据分析",
+        "navigationBarBackgroundColor": "#FFFFFF",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/qc/index",
+      "style": {
+        "navigationBarTitleText": "质检经理工作台",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/admin/index",
+      "style": {
+        "navigationBarTitleText": "管理后台",
+        "navigationStyle": "custom"
+      }
+    }
+  ],
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#FF6B35",
+    "borderStyle": "white",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/patient/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home-gray.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/patient/orders",
+        "text": "订单",
+        "iconPath": "static/tabbar/order-gray.png",
+        "selectedIconPath": "static/tabbar/order-active.png"
+      },
+      {
+        "pagePath": "pages/patient/profile",
+        "text": "我的",
+        "iconPath": "static/tabbar/profile-gray.png",
+        "selectedIconPath": "static/tabbar/profile-active.png"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "邦家优护",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F8F8F8"
+  },
+  "condition": {
+    "current": 0,
+    "list": [
+      {
+        "name": "患者首页",
+        "path": "pages/patient/index"
+      },
+      {
+        "name": "登录页",
+        "path": "pages/login/login"
+      }
+    ]
+  }
+}

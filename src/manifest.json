@@ -1,0 +1,70 @@
+{
+    "name" : "邦家优护",
+    "appid" : "__UNI__CAREDIDI",
+    "description" : "邦家优护 智能陪护服务平台",
+    "versionName" : "1.0.0",
+    "versionCode" : "100",
+    "transformPx" : false,
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        "modules" : {},
+        "distribute" : {
+            "android" : {
+                "packagename" : "com.caredidi.app",
+                "targetSdkVersion" : 33,
+                "minSdkVersion" : 21,
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>"
+                ]
+            },
+            "ios" : {
+                "appid" : "com.caredidi.app",
+                "dSYMs" : false
+            },
+            "sdkConfigs" : {}
+        }
+    },
+    "mp-weixin" : {
+        "appid" : "wx3e18e5d478b40900",
+        "setting" : {
+            "urlCheck" : true,
+            "es6" : true,
+            "postcss" : true,
+            "minified" : true
+        },
+        "usingComponents" : true,
+        "permission" : {
+            "scope.userLocation" : {
+                "desc" : "获取您的位置信息用于就近推荐护理服务"
+            }
+        },
+        "requiredPrivateInfos" : [ "getLocation", "chooseAddress" ]
+    },
+    "h5" : {
+        "devServer" : {
+            "port" : 5174,
+            "proxy" : {
+                "/api" : {
+                    "target" : "http://localhost:8080",
+                    "changeOrigin" : true
+                }
+            }
+        },
+        "router" : {
+            "mode" : "history"
+        },
+        "title" : "邦家优护 智能陪护"
+    },
+    "vueVersion" : "3"
+}
