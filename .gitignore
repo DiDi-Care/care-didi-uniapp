@@ -1,0 +1,7 @@
+/node_modules/
+/.idea/
+/.vscode/
+/.history/
+/dist/
+/.DS_Store
+/.cursor/
